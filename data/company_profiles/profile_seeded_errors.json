@@ -1,0 +1,92 @@
+{
+  "profile_id": "profile_seeded_errors",
+  "profile_name": "Hồ sơ thử nghiệm lỗi - Công ty TNHH Giải pháp Tích hợp Đông Đô (Chứa 3 lỗi nghiêm trọng)",
+  "company_info": {
+    "company_name": "Công ty TNHH Giải pháp Tích hợp Hệ thống Đông Đô",
+    "tax_code": "0106654321",
+    "business_registration_tax_code": "0106654399",
+    "ebidding_vnaccss_code": "VN0106654321",
+    "legal_representative": "Vũ Thành Nam - Giám đốc",
+    "headquarters": "Số 88 Đường Láng Hạ, Quận Đống Đa, Hà Nội",
+    "established_year": 2018,
+    "active_status": "Đang hoạt động, tuy nhiên thông tin Mã số thuế trên Đơn dự thầu (0106654321) sai lệch so với Giấy chứng nhận ĐKDN đính kèm (0106654399)"
+  },
+  "financial_capacity": {
+    "avg_annual_revenue_vnd": 98000000000,
+    "net_worth_positive_last_3_years": true,
+    "working_capital_vnd": 21000000000,
+    "tax_debt_vnd": 0,
+    "audited_years": [2023, 2024, 2025]
+  },
+  "bid_bond": {
+    "bank_name": "Ngân hàng TMCP Công Thương Việt Nam (VietinBank) - CN Đống Đa",
+    "guarantee_number": "BLDT-2026-CTG-10422",
+    "amount_vnd": 1500000000,
+    "validity_days": 60,
+    "effective_from": "2026-10-01",
+    "valid_until": "2026-11-30",
+    "beneficiary_exact_match": true,
+    "unconditional_irrevocable": true
+  },
+  "certifications": [
+    {
+      "code": "ISO 9001:2015",
+      "name": "Hệ thống Quản lý Chất lượng",
+      "issuer": "QUACERT",
+      "valid_until": "2027-08-15"
+    },
+    {
+      "code": "ISO/IEC 27001:2022",
+      "name": "Hệ thống Quản lý An toàn Thông tin",
+      "issuer": "DAS Vietnam",
+      "valid_until": "2027-05-01"
+    }
+  ],
+  "key_personnel": [
+    {
+      "role": "Giám đốc Dự án (Project Manager)",
+      "full_name": "Hoàng Văn Bách",
+      "experience_years": 9,
+      "degree": "Kỹ sư Công nghệ Thông tin - ĐH Công nghệ (ĐHQGHN)",
+      "certificates": [
+        {
+          "name": "PMP (Project Management Professional)",
+          "number": "PMP-2981104",
+          "status": "valid",
+          "valid_until": "2027-11-20"
+        }
+      ]
+    },
+    {
+      "role": "Kỹ sư trưởng / Kiến trúc sư Hệ thống & An toàn thông tin (Chief Engineer / Lead Architect)",
+      "full_name": "Ngô Quang Huy",
+      "experience_years": 6,
+      "degree": "Kỹ sư Công nghệ Thông tin",
+      "certificates": []
+    },
+    {
+      "role": "Trưởng nhóm Triển khai Hạ tầng & Tích hợp CSDL",
+      "full_name": "Đặng Minh Quân",
+      "experience_years": 5,
+      "degree": "Kỹ sư Điện tử Viễn thông",
+      "certificates": [
+        {
+          "name": "CCNA",
+          "number": "CSCO12904411",
+          "status": "expired",
+          "valid_until": "2025-12-10"
+        }
+      ]
+    }
+  ],
+  "similar_contracts": [
+    {
+      "contract_code": "HĐ-2024/STTTT-05",
+      "project_name": "Nâng cấp Hạ tầng Trung tâm Tích hợp Dữ liệu và Cổng dịch vụ công trực tuyến",
+      "client": "Sở Thông tin và Truyền thông tỉnh Bắc Ninh",
+      "value_vnd": 39500000000,
+      "completion_year": 2024,
+      "acceptance_minutes_attached": true
+    }
+  ]
+}

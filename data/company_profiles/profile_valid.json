@@ -1,0 +1,125 @@
+{
+  "profile_id": "profile_valid",
+  "profile_name": "Hồ sơ chuẩn - Công ty CP Công nghệ & Hạ tầng Số Sao Việt (Đạt chuẩn)",
+  "company_info": {
+    "company_name": "Công ty Cổ phần Công nghệ và Hạ tầng Số Sao Việt",
+    "tax_code": "0108923456",
+    "business_registration_tax_code": "0108923456",
+    "ebidding_vnaccss_code": "VN0108923456",
+    "legal_representative": "Nguyễn Minh Hoàng - Tổng Giám đốc",
+    "headquarters": "Tầng 12, Tòa nhà TTC, Phố Duy Tân, Quận Cầu Giấy, Hà Nội",
+    "established_year": 2016,
+    "active_status": "Đang hoạt động bình thường, không trong quá trình giải thể hoặc bị cấm đấu thầu"
+  },
+  "financial_capacity": {
+    "avg_annual_revenue_vnd": 145000000000,
+    "net_worth_positive_last_3_years": true,
+    "working_capital_vnd": 38000000000,
+    "tax_debt_vnd": 0,
+    "audited_years": [2023, 2024, 2025]
+  },
+  "bid_bond": {
+    "bank_name": "Ngân hàng TMCP Ngoại thương Việt Nam (Vietcombank) - CN Sở Giao dịch",
+    "guarantee_number": "BLDT-2026-VCB-88912",
+    "amount_vnd": 1500000000,
+    "validity_days": 120,
+    "effective_from": "2026-12-20",
+    "valid_until": "2027-04-25",
+    "beneficiary_exact_match": true,
+    "unconditional_irrevocable": true
+  },
+  "certifications": [
+    {
+      "code": "ISO 9001:2015",
+      "name": "Hệ thống Quản lý Chất lượng",
+      "issuer": "QUACERT",
+      "valid_until": "2028-06-30"
+    },
+    {
+      "code": "ISO/IEC 27001:2022",
+      "name": "Hệ thống Quản lý An toàn Thông tin",
+      "issuer": "BSI Vietnam",
+      "valid_until": "2028-09-15"
+    },
+    {
+      "code": "CMMI Level 3",
+      "name": "Chứng nhận Năng lực Sản xuất Phần mềm CMMI-DEV v2.0",
+      "issuer": "ISACA / CMMI Institute",
+      "valid_until": "2027-11-30"
+    }
+  ],
+  "key_personnel": [
+    {
+      "role": "Giám đốc Dự án (Project Manager)",
+      "full_name": "Trần Quốc Tuấn",
+      "experience_years": 11,
+      "degree": "Thạc sĩ Công nghệ Thông tin - ĐH Bách Khoa Hà Nội",
+      "certificates": [
+        {
+          "name": "PMP (Project Management Professional)",
+          "number": "PMP-3190442",
+          "status": "valid",
+          "valid_until": "2028-03-15"
+        },
+        {
+          "name": "Chứng chỉ hành nghề Quản lý dự án CNTT Hạng I",
+          "number": "CCQLDA-004812",
+          "status": "valid",
+          "valid_until": "2028-10-01"
+        }
+      ]
+    },
+    {
+      "role": "Kỹ sư trưởng / Kiến trúc sư Hệ thống & An toàn thông tin (Chief Engineer / Lead Architect)",
+      "full_name": "Lê Hải Đăng",
+      "experience_years": 9,
+      "degree": "Kỹ sư Hệ thống Thông tin - Học viện Kỹ thuật Quân sự",
+      "certificates": [
+        {
+          "name": "CISSP (Certified Information Systems Security Professional)",
+          "number": "CISSP-782311",
+          "status": "valid",
+          "valid_until": "2027-12-31"
+        },
+        {
+          "name": "Kubernetes Certified Security Specialist (CKS)",
+          "number": "LF-CKS-99201",
+          "status": "valid",
+          "valid_until": "2027-08-20"
+        }
+      ]
+    },
+    {
+      "role": "Trưởng nhóm Triển khai Hạ tầng & Tích hợp CSDL",
+      "full_name": "Phạm Đức Anh",
+      "experience_years": 7,
+      "degree": "Kỹ sư Mạng máy tính & Truyền thông dữ liệu",
+      "certificates": [
+        {
+          "name": "CCNP Enterprise",
+          "number": "CSCO14029811",
+          "status": "valid",
+          "valid_until": "2027-09-10"
+        }
+      ]
+    }
+  ],
+  "similar_contracts": [
+    {
+      "contract_code": "HĐ-2024/TTTT-CĐS-09",
+      "project_name": "Xây dựng Nền tảng Tích hợp, Chia sẻ Dữ liệu (LGSP) và Kho dữ liệu dùng chung tỉnh Quảng Ninh",
+      "client": "Sở Thông tin và Truyền thông tỉnh Quảng Ninh",
+      "value_vnd": 46500000000,
+      "completion_year": 2024,
+      "acceptance_minutes_attached": true
+    },
+    {
+      "contract_code": "HĐ-2025/BTC-CNTT-14",
+      "project_name": "Triển khai Hệ thống Quản lý Lưu trữ Hồ sơ Điện tử & Phân tích Dữ liệu Nghiệp vụ",
+      "client": "Cục Tin học và Thống kê Tài chính",
+      "value_vnd": 42800000000,
+      "completion_year": 2025,
+      "acceptance_minutes_attached": true
+    }
+  ]
+}

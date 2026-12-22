@@ -1,0 +1,54 @@
+# ============================================================================
+# Environment & Secrets (never commit .env; track .env.example)
+# ============================================================================
+.env
+.env.*
+!.env.example
+
+# ============================================================================
+# Python / FastAPI Backend
+# ============================================================================
+.venv/
+venv/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ============================================================================
+# Node / React / Vite Frontend Build Artifacts
+# ============================================================================
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+frontend/.output/
+frontend/.tanstack/
+frontend/.nitro/
+frontend/.wrangler/
+frontend/*.local
+
+# ============================================================================
+# Runtime Uploads & Exported Word (.docx) Reports (preserve .gitkeep only)
+# ============================================================================
+data/sample_hsmt/*
+!data/sample_hsmt/.gitkeep
+data/exports/*
+!data/exports/.gitkeep
+*.docx
+
+# ============================================================================
+# Docker Volumes, Logs & OS Metadata
+# ============================================================================
+postgres_data/
+redis_data/
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
