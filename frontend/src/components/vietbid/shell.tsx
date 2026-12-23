@@ -1,4 +1,4 @@
-import { Link, useRouterState } from '@tanstack/react-router';
+import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   ShieldCheck,
@@ -7,6 +7,7 @@ import {
   ChartNoAxesCombined,
   Table2,
   ClipboardCheck,
+  ChevronDown,
   ChevronsUpDown,
   ArrowUpRight,
   Menu,
@@ -16,13 +17,18 @@ import {
   CircleHelp,
   LockKeyhole,
   Check,
+  LogOut,
+  Building2,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
+import { useAuth } from './auth';
 import { useProcurement } from './context';
 import { companies, type CompanyId } from '@/lib/procurement';
 import { Badge } from './shared';
@@ -36,7 +42,9 @@ const navigation = [
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const { user, logout } = useAuth();
   const { company, setCompany, backendOnline, backendHealth, analysisData, extraction } = useProcurement();
+  const navigate = useNavigate();
   const c = companies[company];
   const path = useRouterState({ select: (s) => s.location.pathname });
   const [open, setOpen] = useState(false);
@@ -49,6 +57,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   const activeCode = analysisData?.tender.package_code ?? extraction?.packageCode ?? 'IB2600489125-00';
   const activeName = analysisData?.tender.package_name ?? extraction?.packageName ?? 'Mua sắm phần mềm chuyên dụng';
   const isLiveTender = Boolean(analysisData || extraction?.fromBackend);
+
+  const displayFullName = user?.fullName ?? 'Nguyễn Ngọc Kỳ';
+  const displayRole = user?.role ?? 'Giám đốc Đấu thầu';
+  const displayInitials = user?.initials ?? 'NK';
+  const displayEmail = user?.email ?? 'ky.nguyen@saoviet.vn';
+
+  function handleLogout() {
+    logout();
+    toast.success('Đã đăng xuất khỏi hệ thống VietBid Sovereign AI.');
+    void navigate({ to: '/login', replace: true });
+  }
 
   return (
     <div className="app-shell" data-hydrated={hydrated ? 'true' : 'false'}>
@@ -172,7 +191,44 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </p>
               </DropdownMenuContent>
             </DropdownMenu>
-            <span className="user-avatar">KA</span>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button className="user-profile-trigger" aria-label="Tài khoản người dùng">
+                  <span className="user-avatar">{displayInitials}</span>
+                  <span className="user-profile-label">
+                    {displayFullName} • {displayRole}
+                  </span>
+                  <ChevronDown size={14} className="user-profile-chevron" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-76 p-2">
+                <div className="px-3 py-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <span className="user-avatar">{displayInitials}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-[#0F172A]">{displayFullName}</p>
+                      <p className="truncate text-xs font-medium text-[#0052CC]">{displayRole}</p>
+                    </div>
+                  </div>
+                  <div className="mt-2.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-600">
+                    <div className="flex items-center gap-1.5 font-medium text-slate-700">
+                      <Building2 size={13} className="shrink-0 text-[#0052CC]" />
+                      <span className="truncate">{c.name}</span>
+                    </div>
+                    <p className="mt-1 truncate text-[11px] text-slate-500">{displayEmail}</p>
+                  </div>
+                </div>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onSelect={handleLogout}
+                  className="cursor-pointer gap-2.5 rounded-md px-3 py-2.5 text-sm font-medium text-red-600 focus:bg-red-50 focus:text-red-700"
+                >
+                  <LogOut size={15} />
+                  <span>Đăng xuất</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </header>
         <div className="tender-bar">

@@ -1,165 +1,204 @@
+<div align="center">
+
 # 🏛️ VietBid Sovereign AI
 
-> **VNPT AI Hackathon – Sovereign Intelligence, NOW!**  
-> **Track 1:** *The Dreamer* — **Topic 06:** *Procurement / Đấu thầu Công & Doanh nghiệp*
+### Sovereign AI Copilot for Vietnamese Public & Enterprise Procurement (E-HSMT)
 
-**VietBid Sovereign AI** là **Trợ lý AI có chủ quyền (Sovereign AI Copilot)** hỗ trợ doanh nghiệp Việt Nam tự động hóa quy trình thẩm định **Hồ sơ mời thầu điện tử (E-HSMT)**, phân tích quyết định **Go / No-Go**, kết xuất **Bảng Ma trận Tuân thủ (`.docx`)** và kiểm toán **Pre-flight Audit** trước giờ đóng thầu theo **Luật Đấu thầu số 22/2023/QH15**.
+[![VNPT AI Hackathon](https://img.shields.io/badge/VNPT_AI_Hackathon-Track_1:_The_Dreamer-0052CC?style=for-the-badge)](https://github.com/Edward2106/vietbid-sovereign-ai)
+[![Topic 06](https://img.shields.io/badge/Topic_06-Procurement_%2F_%C4%90%E1%BA%A5u_Th%E1%BA%A7u-0284C7?style=for-the-badge)](https://github.com/Edward2106/vietbid-sovereign-ai)
+[![Decree 13/2023/ND-CP](https://img.shields.io/badge/Decree_13%2F2023%2FND--CP-Sovereign_Compliant-059669?style=for-the-badge)](https://github.com/Edward2106/vietbid-sovereign-ai)
 
-*An enterprise-grade Sovereign AI Copilot engineered for Vietnamese public & B2B procurement—transforming hundreds of pages of Vietnamese bidding documents (E-HSMT) into transparent Go/No-Go decisions, formatted Word Compliance Matrices, and zero-defect Pre-flight Audits entirely within sovereign infrastructure.*
+[![Docker Compose](https://img.shields.io/badge/Docker-Compose_Ready-2496ED?style=flat-square&logo=docker&logoColor=white)](./docker-compose.yml)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=flat-square&logo=fastapi&logoColor=white)](./backend)
+[![React 19](https://img.shields.io/badge/React_19-Vite_%2B_Tailwind_v4-61DAFB?style=flat-square&logo=react&logoColor=0F172A)](./frontend)
+[![PostgreSQL pgvector](https://img.shields.io/badge/PostgreSQL_16-pgvector_(1536d)-336791?style=flat-square&logo=postgresql&logoColor=white)](./db/init.sql)
+[![Redis](https://img.shields.io/badge/Redis-7.2_Alpine-DC382D?style=flat-square&logo=redis&logoColor=white)](./docker-compose.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=flat-square)](./LICENSE)
 
----
-
-## 🌟 1. Tổng quan Dự án | Project Overview
-
-Mỗi năm hệ thống mạng đấu thầu quốc gia (*e-GP*) tiếp nhận hàng trăm nghìn gói thầu. Đội ngũ lập thầu thường mất **3–5 ngày** để đọc thủ công hàng trăm trang E-HSMT, nhưng vẫn dễ mắc các **lỗi loại trực tiếp đáng tiếc** (sai lệch 1 chữ số Mã số thuế, thư bảo lãnh dự thầu hết hiệu lực, hoặc thiếu chứng chỉ Kỹ sư trưởng).
-
-**VietBid Sovereign AI** rút ngắn quy trình thẩm định xuống còn **dưới 3 phút** thông qua 4 bước khép kín:
-
-1. **Tải & Trích xuất E-HSMT (`1. Upload & Extract`)**: Trích xuất văn bản và bảng biểu tiếng Việt thực tế từ file PDF bằng `pdfplumber` (sẵn sàng tích hợp **VNPT SmartReader OCR** cho PDF scan), phân đoạn ngữ nghĩa 1536 chiều vào PostgreSQL `pgvector` và quản lý trạng thái qua Redis.
-2. **Phân tích Quyết định Go / No-Go (`2. Go / No-Go Intelligence`)**: Định lượng mức độ phù hợp (`0–100` điểm), đưa ra khuyến nghị điều hành (`NÊN THAM GIA` / `CÂN NHẮC` / `KHÔNG NÊN`) cùng 4 cảnh báo rủi ro đặc thù (bảo lãnh dự thầu, chứng chỉ nhân sự chủ chốt, điều khoản phạt tiến độ, chủ quyền dữ liệu).
-3. **Ma trận Tuân thủ & Xuất Word (`3. Compliance Matrix .docx`)**: Đối chiếu từng yêu cầu của E-HSMT với hồ sơ năng lực doanh nghiệp (`Đạt`, `Cần bổ sung`, `Không đạt`) và kết xuất trực tiếp tệp Word **`.docx`** khổ ngang A4 định dạng chuẩn trình ký bằng `python-docx`.
-4. **Kiểm toán Trước Giờ Đóng Thầu (`4. Legal Pre-flight Audit`)**: Chốt chặn rà soát 6 quy tắc pháp lý theo **Luật Đấu thầu 2023** trước khi ký số USB Token nộp trên e-GP, tự động chặn nộp (`FAILED`) khi phát hiện lỗi chí mạng.
+</div>
 
 ---
 
-## 🔐 2. Tại sao phải là Sovereign AI? | Why Sovereign AI?
+## 📋 Overview | Tổng quan Dự án
 
-Hồ sơ dự thầu (E-HSDT) chứa những tài sản thông tin tối mật của doanh nghiệp Việt Nam: **giá chào thầu chiến lược, báo cáo tài chính kiểm toán, hợp đồng tương tự, hồ sơ nhân sự chủ chốt (CCCD, bằng cấp, chứng chỉ) và kiến trúc kỹ thuật nội bộ**.
+> **Competition:** **VNPT AI Hackathon – Sovereign Intelligence, NOW!**  
+> **Category:** **Track 1: The Dreamer** — **Topic 06: Procurement / Đấu thầu**
 
-- **Không rò rỉ dữ liệu ra Public Cloud nước ngoài (*Zero External Data Leakage*):** Doanh nghiệp không thể tải tài liệu thầu mật lên các nền tảng Public LLM xuyên biên giới. VietBid Sovereign AI vận hành hoàn toàn nội bộ trên **VNPT Sovereign Cloud / On-Premise Docker**.
-- **Tuân thủ Pháp lý Việt Nam (*Regulatory Compliance*):** Thiết kế đáp ứng **Nghị định 13/2023/NĐ-CP** về Bảo vệ dữ liệu cá nhân, **Luật Đấu thầu 2023 (22/2023/QH15)**, **Nghị định 24/2024/NĐ-CP**, và yêu cầu An toàn thông tin Cấp độ 3.
-- **Tối ưu Ngữ cảnh Tiếng Việt Hành chính – Pháp lý:** Sẵn sàng kết nối trực tiếp hệ sinh thái **VNPT SmartReader OCR** và **VNPT Sovereign LLM** chuyên biệt cho văn bản pháp quy và biểu mẫu đấu thầu Việt Nam.
+**🇬🇧 English Summary:**  
+**VietBid Sovereign AI** is an enterprise B2B Sovereign AI Copilot designed for Vietnamese contractors participating in public and corporate tenders (*E-HSMT / E-HSDT*). Every year, hundreds of thousands of tenders are published on Vietnam's National e-Procurement System (*e-GP*). Bid teams spend **3–5 days** manually reviewing 100+ page Vietnamese PDFs—yet single administrative oversights (an expired bid bond, a missing Chief Engineer certificate, or a 1-digit tax code mismatch) trigger immediate disqualification. At the same time, enterprises cannot upload confidential bid pricing, audited financial statements, or personnel dossiers to foreign Public LLMs. **VietBid Sovereign AI** solves both challenges by running an end-to-end procurement intelligence pipeline inside **VNPT Sovereign Cloud / On-Premise Docker**, reducing bid review to **under 3 minutes** with zero cross-border data exposure.
+
+**🇻🇳 Tóm tắt Tiếng Việt:**  
+**VietBid Sovereign AI** là **Trợ lý AI có chủ quyền (Sovereign AI Copilot)** hỗ trợ doanh nghiệp Việt Nam tự động hóa toàn diện quy trình thẩm định **Hồ sơ mời thầu điện tử (E-HSMT)** theo **Luật Đấu thầu số 22/2023/QH15** và **Nghị định 24/2024/NĐ-CP**. Hệ thống bóc tách trực tiếp văn bản và bảng biểu từ file PDF tiếng Việt, chấm điểm quyết định **Go / No-Go (`0–100`)**, xuất biểu mẫu **Bảng Ma trận Tuân thủ (`.docx`)** chuẩn trình ký, và thực hiện **Kiểm toán Pre-flight Audit** chặn đứng các lỗi loại trực tiếp trước khi ký số USB Token trên *e-GP*—đảm bảo **100% dữ liệu giá thầu, tài chính và pháp lý** được xử lý khép kín nội địa tuân thủ **Nghị định 13/2023/NĐ-CP**.
 
 ---
 
-## 🏗️ 3. Kiến trúc & Công nghệ | Tech Stack & Architecture
+## ✨ Key Features | 5 Phân hệ Nghiệp vụ Cốt lõi
 
-```text
-┌─────────────────────────────────────────────────────────────────────────────┐
-│        Frontend: React 19 + Vite + Tailwind CSS v4 + Nginx (:3000)          │
-│   Overview  │  1. Upload HSMT  │  2. Go/No-Go  │  3. Matrix  │ 4. Pre-flight│
-└──────────────────────────────────────┬──────────────────────────────────────┘
-                                       │ Nginx Reverse Proxy (/api/*, /health)
-                                       ▼
-┌─────────────────────────────────────────────────────────────────────────────┐
-│             Backend: FastAPI + Pydantic v2 + Python 3.11 (:8000)            │
-│  • pdfplumber (Real PDF & Table Parser)   • python-docx (A4 .docx Exporter) │
-│  • Go/No-Go Scorer & Matrix Builder       • Pre-flight Legal Audit Engine   │
-└──────────┬───────────────────────────┬──────────────────────────┬───────────┘
-           │                           │                          │
-           ▼                           ▼                          ▼
-┌──────────────────────┐    ┌─────────────────────┐    ┌──────────────────────┐
-│ PostgreSQL 16        │    │ Redis 7.2 Alpine    │    │ VNPT Sovereign AI    │
-│ + pgvector (1536d)   │    │ Async Job Status    │    │ • VNPT SmartReader   │
-│ tenders / chunks /   │    │ & Analysis Cache    │    │ • VNPT Sovereign LLM │
-│ audit_logs (JSONB)   │    │                     │    │ (Offline Mock Ready) │
-└──────────────────────┘    └─────────────────────┘    └──────────────────────┘
+| # | Module / Phân hệ | Core Capabilities & Business Value |
+| :-: | :--- | :--- |
+| **01** | **Enterprise B2B Login**<br/>*(`/login` — 1-Click Demo)* | Split-screen *"VNPT Sovereign Blue"* portal featuring a **1-Click Judge Demo CTA** (`Nguyễn Ngọc Kỳ • Giám đốc Đấu thầu`), persistent client session (`localStorage`), route protection, header profile menu, and enterprise account-request modal. |
+| **02** | **E-HSMT Document Parser**<br/>*(`pdfplumber` + SmartReader)* | Extracts real Vietnamese text and structured tables from uploaded `.pdf` / `.docx` files via `pdfplumber`, integrates with **VNPT SmartReader OCR** for scanned documents, embeds `1536d` semantic chunks into `pgvector`, and tracks job state in **Redis**. |
+| **03** | **Go / No-Go Intelligence**<br/>*(`0–100` Score & Risk Alerts)* | Computes quantitative bid suitability (`0–100`), renders a visual suitability gauge, delivers executive AI rationale (`NÊN THAM GIA` / `CÂN NHẮC` / `KHÔNG NÊN`) across 5 capability pillars, and flags 4 specific contractual/compliance risks (bid bond, key personnel, delay penalties, data sovereignty). |
+| **04** | **Compliance Matrix & Word Export**<br/>*(`python-docx` A4 Landscape)* | Maps 8 core E-HSMT evaluation criteria against contractor profiles (`Đạt`, `Cần bổ sung`, `Không đạt`) with diacritic-insensitive Vietnamese search and 1-click download of a formatted `.docx` Compliance Matrix (`GET /api/matrix/export/{tender_id}`). |
+| **05** | **Legal Pre-flight Audit**<br/>*(6 Rules — Law on Bidding 2023)* | Final pre-submission quality gate auditing 6 statutory rules under **Luật Đấu thầu 2023** (Articles 5, 6, 14, 44, 50). Automatically blocks submission (`CHẶN NỘP / FAILED`) on fatal disqualifiers and records immutable `JSONB` trails in PostgreSQL `audit_logs`. |
+
+---
+
+## 🏗️ System Architecture | Kiến trúc Hệ thống Sovereign AI
+
+All document parsing, vector retrieval, legal rule auditing, and AI reasoning execute strictly inside the **VNPT Cloud / On-Premise Sovereign Boundary** with zero external data egress:
+
+```mermaid
+flowchart LR
+    User["User Browser (Procurement Specialist / Judge)"]
+
+    subgraph Sovereign["VNPT Cloud / On-Premise Sovereign Boundary (Decree 13/2023/ND-CP)"]
+        direction LR
+
+        Frontend["Nginx + React 19 / Vite / Tailwind UI (Port 3000)"]
+        Backend["FastAPI Backend + pdfplumber + python-docx (Port 8000)"]
+
+        subgraph Storage["Sovereign Data & State Layer"]
+            direction TB
+            Postgres[("PostgreSQL 16 + pgvector (1536d Vectors & Audit Logs)")]
+            Redis[("Redis 7.2 Job Queue (Async State & HSMT Cache)")]
+        end
+
+        subgraph VNPT_AI["VNPT Sovereign AI Engine"]
+            direction TB
+            OCR["VNPT SmartReader OCR (Vietnamese Document OCR)"]
+            LLM["VNPT Sovereign LLM + Embedding (1536d & Bid Reasoning)"]
+        end
+
+        Frontend -- "Reverse Proxy (/api/* & /health)" --> Backend
+        Backend -- "Store Chunks, 1536d Vectors & JSONB Audits" --> Postgres
+        Backend -- "Track Job Status & Cache Analysis" --> Redis
+        Backend -- "Digitize Scanned HSMT PDFs" --> OCR
+        Backend -- "Semantic Embedding & Go/No-Go Reasoning" --> LLM
+    end
+
+    User -- "HTTPS / SPA (:3000)" --> Frontend
 ```
 
-| Layer | Technology |
-| :--- | :--- |
-| **Frontend UI** | React 19, TypeScript, Vite 8, TanStack Router, Tailwind CSS v4, Radix UI, Lucide Icons, Nginx Alpine |
-| **Backend API** | Python 3.11, FastAPI, Pydantic v2, SQLAlchemy 2, `httpx`, `pdfplumber`, `python-docx` |
-| **Vector DB & Audit Store** | PostgreSQL 16 + `pgvector` (`vector(1536)` semantic chunks & `JSONB` immutable `audit_logs`) |
-| **Caching & Job State** | Redis 7.2 Alpine (`job:tender:{id}` pipeline tracking & parsed E-HSMT caching) |
-| **Sovereign AI Engine** | VNPT SmartReader OCR + VNPT Sovereign LLM connector (`USE_MOCK_LLM=true` offline mode built-in) |
+---
+
+## 📂 Project Structure | Cấu trúc Mã nguồn
+
+```text
+vietbid-sovereign-ai/
+├── .env.example                     # Safe environment variable template (no real secrets)
+├── .gitignore                       # Excludes .env, node_modules, dist, __pycache__, temp exports
+├── docker-compose.yml               # Full 4-service stack: postgres, redis, backend, frontend
+├── LICENSE                          # MIT Open-Source License
+├── README.md                        # Project documentation & Sovereign AI architecture
+├── docs/
+│   └── demo_script.md               # 3-minute live pitch & demo walkthrough for judges
+├── db/
+│   └── init.sql                     # Enables pgvector & creates tenders, tender_chunks, audit_logs
+├── data/
+│   ├── company_profiles/            # Synthetic Vietnamese contractor profiles for demo
+│   │   ├── profile_valid.json       # Valid profile (Sao Viet Digital Infrastructure JSC)
+│   │   └── profile_seeded_errors.json # Error-seeded profile (Dong Do Systems Integration Co., Ltd.)
+│   ├── sample_hsmt/.gitkeep         # Runtime upload directory (ignored in Git)
+│   └── exports/.gitkeep             # Runtime generated .docx reports directory (ignored in Git)
+├── backend/                         # FastAPI Backend Service (Port 8000)
+│   ├── Dockerfile
+│   ├── requirements.txt
+│   └── app/
+│       ├── main.py                  # FastAPI entrypoint & CORS configuration
+│       ├── api/routes.py            # REST endpoints (/health, /api/upload-hsmt, /api/analyze, etc.)
+│       ├── core/                    # Settings, PostgreSQL pgvector & Redis clients
+│       ├── models/schemas.py        # Strict Pydantic v2 request/response contracts
+│       └── services/                # hsmt_parser, vnpt_client, scorer, matrix_builder, preflight_audit, docx_exporter
+└── frontend/                        # React 19 + Vite + Tailwind CSS v4 + Nginx UI (Port 3000)
+    ├── Dockerfile                   # Multi-stage build (node:20-alpine -> nginx:alpine)
+    ├── nginx.conf                   # SPA fallback + 50MB reverse proxy to backend:8000
+    ├── package.json
+    ├── vite.config.ts
+    └── src/
+        ├── components/vietbid/      # auth.tsx, context.tsx, shell.tsx, shared.tsx
+        ├── lib/                     # api.ts (FastAPI client), procurement.ts, report.ts
+        ├── routes/                  # login.tsx, index.tsx, upload.tsx, analysis.tsx, compliance.tsx, preflight.tsx
+        └── test/                    # Vitest routing & procurement rule verification suites
+```
 
 ---
 
-## 🚀 4. Khởi chạy Nhanh | Quick Start (2 Commands)
+## 🚀 Quick Start | Hướng dẫn Khởi chạy Nhanh
 
-Hệ thống tích hợp sẵn chế độ **`USE_MOCK_LLM=true`**, cho phép chạy thử nghiệm đầy đủ 100% tính năng **end-to-end offline** ngay lập tức mà không cần API key bên ngoài.
+The platform ships with **`USE_MOCK_LLM=true`** enabled by default in `.env.example`, allowing judges and reviewers to run the complete 4-container Sovereign AI stack **100% offline out-of-the-box** without external API keys.
 
-### Bước 1: Tạo tệp cấu hình môi trường (`.env`)
-
-**Windows (CMD / PowerShell):**
+### 1. Configure Environment Variables
+```bash
+# Linux / macOS / Git Bash
+cp .env.example .env
+```
 ```powershell
+# Windows PowerShell / CMD
 copy .env.example .env
 ```
 
-**Linux / macOS / Git Bash:**
-```bash
-cp .env.example .env
-```
-
-### Bước 2: Khởi chạy toàn bộ hệ thống với Docker Compose
+### 2. Build & Launch All 4 Containers
 ```bash
 docker compose up --build -d
 ```
 
-### 🔗 Truy cập Hệ thống | Service URLs
-- **Giao diện Web (React + Nginx UI):** [http://localhost:3000](http://localhost:3000)
-- **Tài liệu API (FastAPI Swagger UI):** [http://localhost:8000/docs](http://localhost:8000/docs)
-- **Kiểm tra trạng thái (Healthcheck):** [http://localhost:3000/health](http://localhost:3000/health)
-
----
-
-## 🧪 5. Kịch bản Trình diễn Mẫu | Seeded Demo Profiles
-
-Hệ thống đi kèm 02 bộ hồ sơ năng lực nhà thầu mẫu tại `data/company_profiles/` để chuyển đổi trực tiếp ngay trên thanh Sidebar:
-
-| Hồ sơ Doanh nghiệp | Mã Profile | Kết quả Kỳ vọng (Demo Highlight) |
+### 3. Open the Application
+| Service | Local URL | Description |
 | :--- | :--- | :--- |
-| **Công ty CP Công nghệ & Hạ tầng Số Sao Việt** | `profile_valid.json` | **Go/No-Go:** `NÊN THAM GIA` (`96–99/100`) • **Pre-flight Audit:** `ĐẠT (PASSED)` — Đủ điều kiện ký số nộp thầu e-GP. |
-| **Công ty TNHH Giải pháp Tích hợp Đông Đô** | `profile_seeded_errors.json` | **Go/No-Go:** `KHÔNG NÊN` • **Pre-flight Audit:** `CHẶN NỘP (FAILED)` — Tự động bắt chính xác **03 lỗi loại trực tiếp**: *(1) Hết hạn bảo lãnh dự thầu*, *(2) Thiếu chứng chỉ Kỹ sư trưởng (CISSP/CKS)*, *(3) Sai lệch Mã số thuế giữa Đơn dự thầu & ĐKDN*. |
+| **Web Application (Nginx + React UI)** | **http://localhost:3000** | Opens `/login` — click **`🚀 Trải nghiệm nhanh (Tài khoản Demo)`** for 1-click access |
+| **Backend OpenAPI / Swagger UI** | **http://localhost:8000/docs** | Interactive FastAPI documentation & schema explorer |
+| **System Healthcheck** | **http://localhost:3000/health** | Verifies FastAPI, PostgreSQL `pgvector`, Redis, and Sovereign Mode |
 
 ---
 
-## 🔌 6. Tích hợp VNPT Sovereign AI Thực tế | Live VNPT API Mode
+## 🧪 Demo Scenarios & API Reference | Kịch bản Thử nghiệm & API
 
-Để chuyển từ chế độ mô phỏng sang gọi trực tiếp API **VNPT SmartReader OCR** và **VNPT LLM**, cập nhật tệp `.env`:
+### Seeded Contractor Profiles (Switchable Live in Sidebar)
+- **`Sao Việt` (`profile_valid.json`):** Full compliance contractor — scores **`96–99/100` (`NÊN THAM GIA`)** and **PASSES** all 6 Pre-flight Audit rules.
+- **`Đông Đô` (`profile_seeded_errors.json`):** Intentionally seeded with **3 fatal Vietnamese bidding errors** — triggers **`CHẶN NỘP (FAILED)`** in Pre-flight Audit by catching:
+  1. *Hết hạn bảo lãnh dự thầu* (Expired bank bid guarantee prior to bid closing date).
+  2. *Thiếu chứng chỉ Kỹ sư trưởng* (Missing mandatory `CISSP` / `CKS` certificate for Chief Engineer).
+  3. *Sai lệch Mã số thuế* (Tax ID mismatch between Bid Form `0106654321` and Business Registration `0106654399`).
 
-```env
-USE_MOCK_LLM=false
-VNPT_API_KEY=your_vnpt_api_key_here
-VNPT_TOKEN_ID=your_vnpt_token_id_here
-VNPT_TOKEN_KEY=your_vnpt_token_key_here
-VNPT_LLM_ENDPOINT=https://api.idg.vnpt.vn/llm-service/v1/chat/completions
-VNPT_OCR_ENDPOINT=https://api.idg.vnpt.vn/smartreader-service/v1/ocr/document
-```
+### Core REST API Endpoints
+| Method | Endpoint | Purpose |
+| :---: | :--- | :--- |
+| `GET` | `/health` | Returns service health, `pgvector` & `Redis` connectivity, and Sovereign AI mode |
+| `GET` | `/api/profiles` | Lists available contractor capability profiles from `data/company_profiles/` |
+| `POST` | `/api/upload-hsmt` | Extracts Vietnamese PDF/DOCX text & tables via `pdfplumber`, chunks into `pgvector`, updates Redis |
+| `POST` | `/api/analyze` | Executes Go/No-Go scoring (`0–100`), risk alert extraction, and 8-row Compliance Matrix mapping |
+| `GET` | `/api/matrix/export/{tender_id}` | Generates and downloads formatted A4 Landscape `.docx` Compliance Matrix via `python-docx` |
+| `POST` | `/api/audit` | Runs 6-rule Legal Pre-flight Audit (2023 Law on Bidding) and records `JSONB` log in `audit_logs` |
+| `GET` | `/api/tenders/{tender_id}/job` | Queries asynchronous document extraction status from Redis |
 
-Sau đó cập nhật lại container backend:
-```bash
-docker compose up --build -d backend
-```
-
----
-
-## 📂 7. Cấu trúc Thư mục | Repository Structure
-
-```text
-vietbid-sovereign-ai/
-├── .env.example                 # Biến môi trường mẫu (Placeholder an toàn, không chứa secret)
-├── .gitignore                   # Loại bỏ .env, node_modules, dist, __pycache__, file .docx tạm
-├── docker-compose.yml           # Orchestration: postgres (pgvector), redis, backend, frontend
-├── README.md                    # Tài liệu tổng quan dự án VNPT AI Hackathon
-├── docs/
-│   └── demo_script.md           # Kịch bản thuyết trình & demo 3 phút
-├── db/
-│   └── init.sql                 # Khởi tạo pgvector extension & bảng tenders, tender_chunks, audit_logs
-├── data/
-│   ├── company_profiles/        # Hồ sơ năng lực mẫu (profile_valid.json & profile_seeded_errors.json)
-│   ├── sample_hsmt/             # Thư mục lưu trữ tạm E-HSMT tải lên
-│   └── exports/                 # Thư mục xuất báo cáo Ma trận Tuân thủ (.docx)
-├── backend/                     # FastAPI Service (:8000)
-│   ├── Dockerfile
-│   ├── requirements.txt
-│   └── app/
-│       ├── api/routes.py        # REST Endpoints (/health, /api/upload-hsmt, /api/analyze, /api/audit, /api/matrix/export)
-│       ├── core/                # Config, PostgreSQL pgvector & Redis clients
-│       ├── models/schemas.py    # Strict Pydantic v2 schemas
-│       └── services/            # pdfplumber parser, VNPT AI wrapper, scorer, matrix builder, audit, docx exporter
-└── frontend/                    # React + Vite + Tailwind SPA (:3000 -> Nginx :80)
-    ├── Dockerfile               # Multi-stage Node 20 build -> Nginx Alpine runtime
-    ├── nginx.conf               # SPA routing + Reverse Proxy /api/ & /health -> backend:8000
-    └── src/
-        ├── components/vietbid/  # AppShell, ProcurementProvider context & shared UI badges
-        ├── lib/api.ts           # Typed FastAPI client with graceful offline fallback
-        └── routes/              # /, /upload, /analysis, /compliance, /preflight
-```
+> **Switching to Live VNPT Sovereign AI Endpoints:** Set `USE_MOCK_LLM=false` and populate `VNPT_API_KEY`, `VNPT_TOKEN_ID`, `VNPT_TOKEN_KEY`, `VNPT_OCR_ENDPOINT`, and `VNPT_LLM_ENDPOINT` in `.env`, then run `docker compose up --build -d backend`.
 
 ---
 
-<p align="center">
-  <b>VietBid Sovereign AI</b> • Built with ❤️ for <b>VNPT AI Hackathon – Sovereign Intelligence, NOW!</b>
-</p>
+## 🛡️ Data Privacy & Open-Source Compliance | Bảo mật Dữ liệu & Bản quyền
+
+### Regulatory & Clean-Data Guarantee
+- **Decree 13/2023/ND-CP & Law on Bidding 22/2023/QH15 Alignment:** Engineered for on-premise or **VNPT Sovereign Cloud** deployment so confidential tender documents, financial audits, and bid prices never leave enterprise-controlled Vietnamese infrastructure.
+- **100% Synthetic Non-Sensitive Seed Data:** All company names, tax codes, bank guarantee numbers, contract codes, and personnel records in `data/company_profiles/` and frontend presets are **100% synthetic demonstration datasets**. The repository contains **zero** real citizen ID numbers (CCCD), **zero** private phone numbers, and **zero** hardcoded API keys or secrets.
+
+### Open-Source Software & License Compliance
+This project is released under the **[MIT License](./LICENSE)** and integrates strictly permissive/compliant open-source components:
+
+| Component | License | Role in Stack |
+| :--- | :---: | :--- |
+| **VietBid Sovereign AI Source Code** | `MIT` | Full-stack application code, parsers, audit rules & UI |
+| **FastAPI, Pydantic, SQLAlchemy, Uvicorn** | `MIT` | Python REST API framework, validation & ORM |
+| **`pdfplumber` & `python-docx`** | `MIT` | Real Vietnamese PDF/table extraction & `.docx` report generation |
+| **React 19, Vite, TanStack Router, Tailwind CSS** | `MIT` | Frontend SPA architecture, routing & styling |
+| **Radix UI & Lucide Icons** | `MIT` / `ISC` | Accessible enterprise UI primitives & iconography |
+| **PostgreSQL 16 & `pgvector`** | `PostgreSQL License` | Relational store & 1536-dimensional vector similarity engine |
+| **Redis 7.2 Alpine** | `BSD-3-Clause` | In-memory job state & parsed HSMT cache (`<= 7.2` open-source release) |
+| **Nginx Alpine** | `BSD-2-Clause` | Static SPA web server & `/api/` reverse proxy |
+
+---
+
+<div align="center">
+  <b>VietBid Sovereign AI</b> — Built for <b>VNPT AI Hackathon: Sovereign Intelligence, NOW!</b><br/>
+  <i>Dữ liệu Việt Nam • Trí tuệ Việt Nam • Chủ quyền Số cho Doanh nghiệp Việt</i>
+</div>

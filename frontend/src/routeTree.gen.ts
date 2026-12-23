@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AnalysisRouteImport } from './routes/analysis'
 import { Route as ComplianceRouteImport } from './routes/compliance'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as PreflightRouteImport } from './routes/preflight'
 import { Route as UploadRouteImport } from './routes/upload'
 
@@ -30,6 +31,11 @@ const ComplianceRoute = ComplianceRouteImport.update({
   path: '/compliance',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PreflightRoute = PreflightRouteImport.update({
   id: '/preflight',
   path: '/preflight',
@@ -45,6 +51,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/analysis': typeof AnalysisRoute
   '/compliance': typeof ComplianceRoute
+  '/login': typeof LoginRoute
   '/preflight': typeof PreflightRoute
   '/upload': typeof UploadRoute
 }
@@ -52,6 +59,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/analysis': typeof AnalysisRoute
   '/compliance': typeof ComplianceRoute
+  '/login': typeof LoginRoute
   '/preflight': typeof PreflightRoute
   '/upload': typeof UploadRoute
 }
@@ -60,21 +68,31 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/analysis': typeof AnalysisRoute
   '/compliance': typeof ComplianceRoute
+  '/login': typeof LoginRoute
   '/preflight': typeof PreflightRoute
   '/upload': typeof UploadRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/analysis' | '/compliance' | '/preflight' | '/upload'
+  fullPaths:
+    '/' | '/analysis' | '/compliance' | '/login' | '/preflight' | '/upload'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/analysis' | '/compliance' | '/preflight' | '/upload'
-  id: '__root__' | '/' | '/analysis' | '/compliance' | '/preflight' | '/upload'
+  to: '/' | '/analysis' | '/compliance' | '/login' | '/preflight' | '/upload'
+  id:
+    | '__root__'
+    | '/'
+    | '/analysis'
+    | '/compliance'
+    | '/login'
+    | '/preflight'
+    | '/upload'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AnalysisRoute: typeof AnalysisRoute
   ComplianceRoute: typeof ComplianceRoute
+  LoginRoute: typeof LoginRoute
   PreflightRoute: typeof PreflightRoute
   UploadRoute: typeof UploadRoute
 }
@@ -102,6 +120,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ComplianceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/preflight': {
       id: '/preflight'
       path: '/preflight'
@@ -123,6 +148,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AnalysisRoute: AnalysisRoute,
   ComplianceRoute: ComplianceRoute,
+  LoginRoute: LoginRoute,
   PreflightRoute: PreflightRoute,
   UploadRoute: UploadRoute,
 }
