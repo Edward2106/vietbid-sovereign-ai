@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react';
 import {
   FileUp,
   UploadCloud,
-  FileText,
   Check,
   LockKeyhole,
   LoaderCircle,
@@ -11,8 +10,13 @@ import {
   ScanText,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { ApiError, analyzeTenderWithBackend, uploadHsmtDocument } from '@/lib/api';
-import { metadata, criteria } from '@/lib/procurement';
+import {
+  ApiError,
+  analyzeTenderWithBackend,
+  runPreflightAuditApi,
+  uploadHsmtDocument,
+} from '@/lib/api';
+import { metadata } from '@/lib/procurement';
 import { useProcurement, type Extraction } from '@/components/vietbid/context';
 import { PageHeading, ProfileCard, Badge } from '@/components/vietbid/shared';
 
@@ -23,14 +27,20 @@ export const Route = createFileRoute('/upload')({
   component: UploadView,
 });
 
-const stages = ['Đọc OCR tiếng Việt', 'Tách bảng biểu', 'Lưu pgvector', 'Chấm điểm VNPT LLM'];
-const sampleName = 'Chương III - Tiêu chuẩn đánh giá HSDT.pdf';
+const stages = ['Tải & kiểm tra chữ ký tệp', 'Trích xuất pdfplumber', 'Lưu pgvector & Redis', 'Chấm điểm & Kiểm toán AI'];
 
 function UploadView() {
-  const { company, extraction, setExtraction, setTenderId, setAnalysisData, setAuditData } = useProcurement();
+  const {
+    company,
+    extraction,
+    setExtraction,
+    analysisData,
+    setTenderId,
+    setAnalysisData,
+    setAuditData,
+  } = useProcurement();
   const { tab } = Route.useSearch();
   const [file, setFile] = useState<File | null>(null);
-  const [sample, setSample] = useState(true);
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState(-1);
@@ -38,13 +48,11 @@ function UploadView() {
   const input = useRef<HTMLInputElement>(null);
   const cancelled = useRef(false);
   const inFlight = useRef(false);
-  const interval = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
     cancelled.current = false;
     return () => {
       cancelled.current = true;
-      if (interval.current) clearInterval(interval.current);
     };
   }, []);
 
@@ -52,157 +60,85 @@ function UploadView() {
     if (!value) return;
     setError('');
     if (!/\.(pdf|docx)$/i.test(value.name)) {
-      setError('Định dạng không hỗ trợ. Vui lòng chọn tài liệu PDF hoặc DOCX.');
-      toast.error('Chỉ chấp nhận tài liệu E-HSMT định dạng .pdf hoặc .docx.');
+      const msg = 'Định dạng không hỗ trợ. Vui lòng chọn tài liệu PDF hoặc DOCX.';
+      setError(msg);
+      toast.error(msg);
       return;
     }
     if (value.size > 25 * 1024 * 1024) {
-      setError('Tài liệu vượt quá giới hạn 25 MB. Vui lòng chọn tệp nhỏ hơn.');
-      toast.error('Tài liệu vượt quá giới hạn 25 MB.');
+      const msg = 'Tài liệu vượt quá giới hạn 25 MB. Vui lòng chọn tệp nhỏ hơn.';
+      setError(msg);
+      toast.error(msg);
       return;
     }
     setFile(value);
-    setSample(false);
-    setExtraction(null);
     setStage(-1);
-  }
-
-  async function extractWithBrowserFallback(): Promise<Extraction> {
-    if (sample) {
-      await new Promise((resolve) => setTimeout(resolve, 1200));
-      return {
-        name: sampleName,
-        pages: 42,
-        characters: 68420,
-        text: criteria.map((c) => `${c.reference}\n${c.title}\n${c.requirement}`).join('\n\n'),
-        sample: true,
-        fromBackend: false,
-      };
-    }
-    if (!file) {
-      throw new Error('Vui lòng chọn tài liệu hoặc dùng bộ E-HSMT mẫu.');
-    }
-    const data = await file.arrayBuffer();
-    let text = '';
-    let pages: number | null = null;
-    if (/\.pdf$/i.test(file.name)) {
-      const pdfjs = await import('pdfjs-dist');
-      const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
-      pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-      const loadingTask = pdfjs.getDocument({ data });
-      const pdf = await loadingTask.promise;
-      pages = pdf.numPages;
-      try {
-        for (let i = 1; i <= pdf.numPages; i++) {
-          if (cancelled.current) break;
-          const p = await pdf.getPage(i);
-          const content = await p.getTextContent();
-          text += content.items.map((item) => ('str' in item ? item.str : '')).join(' ') + '\n\n';
-        }
-      } finally {
-        await loadingTask.destroy();
-      }
-    } else if (/\.docx$/i.test(file.name)) {
-      const mammoth = await import('mammoth');
-      text = (await mammoth.extractRawText({ arrayBuffer: data })).value;
-    } else {
-      text = new TextDecoder('utf-8').decode(data);
-      pages = 1;
-    }
-    if (!text.trim()) {
-      throw new Error(
-        'Tài liệu không có lớp văn bản. Hãy khởi chạy FastAPI Backend hoặc dùng bộ mẫu để xem quy trình demo.'
-      );
-    }
-    return {
-      name: file.name,
-      pages,
-      characters: text.length,
-      text,
-      sample: false,
-      fromBackend: false,
-    };
   }
 
   async function extract() {
     if (busy || inFlight.current) return;
-    if (!sample && !file) {
-      setError('Vui lòng chọn tài liệu hoặc dùng bộ E-HSMT mẫu.');
+    if (!file) {
+      const msg = 'Vui lòng chọn tệp E-HSMT (.pdf hoặc .docx) từ máy tính để bắt đầu phân tích.';
+      setError(msg);
+      toast.error(msg);
       return;
     }
+
     inFlight.current = true;
     setBusy(true);
     setError('');
     setStage(0);
-    interval.current = setInterval(() => setStage((s) => Math.min(s + 1, 3)), 420);
 
     try {
-      let result: Extraction;
-      try {
-        // Primary path: Real FastAPI pdfplumber + PostgreSQL/pgvector + Redis + VNPT AI pipeline
-        const uploaded = await uploadHsmtDocument({
-          file: sample ? null : file,
-          useSample: sample,
-        });
-        const analyzed = await analyzeTenderWithBackend({
-          tenderId: uploaded.tender.tender_id,
-          company,
-        });
+      // 1. Upload & parse real PDF/DOCX on FastAPI (pdfplumber + PostgreSQL pgvector + Redis)
+      const uploaded = await uploadHsmtDocument({ file, useSample: false });
+      if (cancelled.current) return;
+      setStage(2);
 
-        if (!cancelled.current) {
-          setTenderId(uploaded.tender.tender_id);
-          setAnalysisData(analyzed);
-          if (analyzed.preflight_audit) {
-            setAuditData(analyzed.preflight_audit);
-          }
-        }
+      // 2. Run real Go/No-Go + Compliance Matrix + Pre-flight Audit against active contractor profile
+      const [analyzed, audited] = await Promise.all([
+        analyzeTenderWithBackend({ tenderId: uploaded.tender.tender_id, company }),
+        runPreflightAuditApi({ tenderId: uploaded.tender.tender_id, company }),
+      ]);
+      if (cancelled.current) return;
+      setStage(3);
 
-        result = {
-          name: uploaded.tender.filename,
-          pages: uploaded.page_count,
-          characters: uploaded.character_count,
-          text: uploaded.preview_snippet || 'Đã trích xuất nội dung HSMT thành công.',
-          sample,
-          tenderId: uploaded.tender.tender_id,
-          chunks: uploaded.tender.chunk_count,
-          tables: uploaded.tender.table_count,
-          jobStatus: uploaded.tender.job_status || 'COMPLETED',
-          packageCode: uploaded.tender.package_code,
-          packageName: uploaded.tender.package_name,
-          fromBackend: true,
-        };
-      } catch (apiErr) {
-        // Surface real backend 4xx/5xx validation errors (e.g. spoofed PDF 400 or >25MB 413) directly
-        if (apiErr instanceof ApiError && !apiErr.isNetworkOrTimeout) {
-          throw apiErr;
-        }
-        toast.warning('Máy chủ Backend tạm không phản hồi — chuyển sang chế độ trích xuất cục bộ.');
-        result = await extractWithBrowserFallback();
-      }
+      const nextExtraction: Extraction = {
+        name: uploaded.tender.filename,
+        pages: uploaded.page_count,
+        characters: uploaded.character_count,
+        text: uploaded.preview_snippet || 'Đã trích xuất nội dung E-HSMT thành công.',
+        tenderId: uploaded.tender.tender_id,
+        chunks: uploaded.tender.chunk_count,
+        tables: uploaded.tender.table_count,
+        jobStatus: uploaded.tender.job_status || 'COMPLETED',
+        packageCode: uploaded.tender.package_code,
+        packageName: uploaded.tender.package_name,
+        detectedDomain: uploaded.tender.detected_domain,
+      };
 
-      if (!cancelled.current) {
-        setExtraction(result);
-        setStage(4);
-        toast.success(
-          result.fromBackend
-            ? `Đã trích xuất (${result.pages ?? 1} trang) & phân tích qua FastAPI + pgvector!`
-            : result.sample
-              ? 'Đã hoàn tất trích xuất bộ E-HSMT mẫu!'
-              : 'Đã trích xuất văn bản tại trình duyệt!'
-        );
-      }
+      setTenderId(uploaded.tender.tender_id);
+      setExtraction(nextExtraction);
+      setAnalysisData(analyzed);
+      setAuditData(audited);
+      setStage(4);
+
+      toast.success(
+        `Đã trích xuất (${uploaded.page_count} trang, ${uploaded.character_count.toLocaleString('en-US')} ký tự) & phân tích thành công qua FastAPI!`
+      );
     } catch (e) {
       if (!cancelled.current) {
         const msg =
-          e instanceof Error
+          e instanceof ApiError
             ? e.message
-            : 'Không thể đọc tài liệu. Tệp có thể bị hỏng hoặc được bảo vệ bằng mật khẩu.';
+            : e instanceof Error
+              ? e.message
+              : 'Không thể xử lý tài liệu E-HSMT qua FastAPI Backend.';
         setError(msg);
         toast.error(msg);
         setStage(-1);
       }
     } finally {
-      if (interval.current) clearInterval(interval.current);
       inFlight.current = false;
       if (!cancelled.current) setBusy(false);
     }
@@ -213,7 +149,7 @@ function UploadView() {
       <PageHeading
         eyebrow="BƯỚC 01 · DOCUMENT INTELLIGENCE"
         title="Tải & Trích xuất HSMT"
-        description="Số hóa tài liệu mời thầu bằng pdfplumber, phân đoạn vào PostgreSQL pgvector và chấm điểm với VNPT AI."
+        description="Tải lên tệp PDF/DOCX thực tế để trích xuất bằng pdfplumber, lưu vector 1536d vào PostgreSQL và phân tích trực tiếp qua FastAPI."
       />
       <div className="two-column">
         <section className="panel upload-panel">
@@ -232,6 +168,7 @@ function UploadView() {
             onChange={(e) => selectFile(e.target.files?.[0])}
           />
           <button
+            type="button"
             className={`drop-zone full-width ${dragging ? 'dragging' : ''}`}
             disabled={busy}
             onClick={() => input.current?.click()}
@@ -247,7 +184,7 @@ function UploadView() {
             }}
           >
             <UploadCloud size={36} strokeWidth={1.4} />
-            <strong>{file ? 'Tài liệu đã sẵn sàng' : 'Kéo thả tài liệu E-HSMT tại đây'}</strong>
+            <strong>{file ? 'Tài liệu đã sẵn sàng phân tích' : 'Kéo thả tài liệu E-HSMT tại đây'}</strong>
             <p>
               {file ? (
                 <span className="file-name">{file.name}</span>
@@ -257,40 +194,30 @@ function UploadView() {
                 </>
               )}
             </p>
-            <p>Hỗ trợ PDF, DOCX · Tối đa 25 MB</p>
+            <p>Hỗ trợ PDF, DOCX · Tối đa 25 MB · Xác thực chữ ký tệp (%PDF / DOCX)</p>
           </button>
+
           <button
-            className={`sample-button ${sample ? 'selected' : ''}`}
-            disabled={busy}
-            onClick={() => {
-              setSample(true);
-              setFile(null);
-              setError('');
-              setStage(-1);
-              setExtraction(null);
-              if (input.current) input.current.value = '';
-            }}
+            type="button"
+            className="primary-button full-width mt-4"
+            disabled={busy || !file}
+            onClick={extract}
           >
-            <FileText size={21} />
-            <span>
-              Dùng bộ E-HSMT mẫu
-              <small>{sampleName}</small>
-            </span>
-            {sample && <Check size={16} />}
-          </button>
-          <button className="primary-button full-width" disabled={busy || (!sample && !file)} onClick={extract}>
             {busy ? <LoaderCircle size={16} className="spin" /> : <ScanText size={16} />}
-            {busy ? 'Đang trích xuất & phân tích AI...' : 'Trích xuất PDF & Phân tích AI'}
+            {busy ? 'Đang trích xuất & phân tích qua FastAPI...' : 'Trích xuất PDF & Phân tích AI'}
           </button>
+
           <div className="privacy-note">
             <LockKeyhole size={12} />
-            Xử lý nội địa qua VNPT Sovereign AI / Local Docker · Không gửi dữ liệu ra ngoài
+            Xử lý khép kín trên VNPT Sovereign AI / Local Docker · Không gửi dữ liệu ra ngoài
           </div>
+
           {error && (
             <div role="alert" className="inline-error">
               {error}
             </div>
           )}
+
           {stage >= 0 && (
             <div className="progress-list" aria-label="Tiến trình trích xuất">
               {stages.map((label, i) => (
@@ -312,9 +239,6 @@ function UploadView() {
               ))}
             </div>
           )}
-          <p className="small-note">
-            Tệp tải lên được trích xuất văn bản & bảng biểu trực tiếp bằng pdfplumber trên FastAPI, lưu vector 1536d vào PostgreSQL và đồng bộ trạng thái qua Redis.
-          </p>
         </section>
         <ProfileCard />
       </div>
@@ -325,22 +249,8 @@ function UploadView() {
             {[
               ['Số trang', extraction.pages ?? '—'],
               ['Số ký tự', extraction.characters.toLocaleString('en-US')],
-              [
-                extraction.fromBackend ? 'Phân đoạn pgvector' : 'Điều khoản trích xuất',
-                extraction.fromBackend
-                  ? `${extraction.chunks ?? 8} chunks (${extraction.tables ?? 0} bảng)`
-                  : extraction.sample
-                    ? 28
-                    : 'Văn bản thô',
-              ],
-              [
-                'Trạng thái Redis',
-                extraction.fromBackend
-                  ? extraction.jobStatus ?? 'COMPLETED'
-                  : extraction.sample
-                    ? 'COMPLETED'
-                    : 'LOCAL ONLY',
-              ],
+              ['Phân đoạn pgvector', `${extraction.chunks} chunks (${extraction.tables} bảng)`],
+              ['Trạng thái Redis', extraction.jobStatus],
             ].map(([k, v]) => (
               <div className="panel metric-card" key={String(k)}>
                 <small>{k}</small>
@@ -352,37 +262,29 @@ function UploadView() {
           <section className="panel preview-panel">
             <div className="panel-title">
               <ScanText size={18} />
-              <h2>Kết quả trích xuất{extraction.tenderId ? ` · Tender #${extraction.tenderId}` : ''}</h2>
-              <Badge tone={extraction.fromBackend ? 'green' : 'blue'}>
-                {extraction.fromBackend
-                  ? 'pdfplumber + PostgreSQL/Redis'
-                  : extraction.sample
-                    ? 'Bộ E-HSMT mẫu'
-                    : 'Tài liệu của bạn'}
-              </Badge>
+              <h2>Kết quả trích xuất · Tender #{extraction.tenderId}</h2>
+              <Badge tone="green">pdfplumber + PostgreSQL/Redis</Badge>
             </div>
             <div className="tab-bar">
               <Link to="/upload" search={{ tab: 'raw' }} className={tab !== 'clauses' ? 'active' : ''}>
                 Văn bản trích xuất (Preview)
               </Link>
               <Link to="/upload" search={{ tab: 'clauses' }} className={tab === 'clauses' ? 'active' : ''}>
-                Điều khoản & Tiêu chuẩn
+                Tiêu chí đánh giá đã bóc tách ({analysisData?.compliance_matrix.length ?? 0})
               </Link>
             </div>
             {tab !== 'clauses' ? (
               <div className="raw-text">{extraction.text}</div>
             ) : (
-              criteria
-                .filter((_, i) => [1, 3, 4, 6].includes(i))
-                .map((c) => (
-                  <article className="clause-card" key={c.title}>
-                    <div>
-                      <Badge tone="blue">{c.title}</Badge>
-                      <small className="text-muted-foreground">{c.reference}</small>
-                    </div>
-                    <p>{c.requirement}</p>
-                  </article>
-                ))
+              (analysisData?.compliance_matrix ?? []).map((row, idx) => (
+                <article className="clause-card" key={`${row.clause_ref}-${idx}`}>
+                  <div>
+                    <Badge tone="blue">{row.clause_ref || `Tiêu chí #${idx + 1}`}</Badge>
+                    <small className="text-muted-foreground">{row.status}</small>
+                  </div>
+                  <p>{row.requirement}</p>
+                </article>
+              ))
             )}
             <div className="mt-6 flex justify-end">
               <Link to="/analysis" className="primary-button">

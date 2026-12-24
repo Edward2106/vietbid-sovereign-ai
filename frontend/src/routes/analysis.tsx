@@ -1,124 +1,86 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { Sparkles, ArrowRight, ChartNoAxesCombined, TriangleAlert } from 'lucide-react';
-import { metadata, companies, getAudit } from '@/lib/procurement';
+import { Sparkles, ArrowRight, ChartNoAxesCombined, TriangleAlert, LoaderCircle } from 'lucide-react';
+import { metadata, companies } from '@/lib/procurement';
 import { useProcurement } from '@/components/vietbid/context';
-import { Badge, PageHeading } from '@/components/vietbid/shared';
+import { Badge, EmptyTenderState, PageHeading } from '@/components/vietbid/shared';
 
 export const Route = createFileRoute('/analysis')({
   head: () => metadata('Phân tích Go / No-Go'),
   component: Analysis,
 });
 
-const pillars = [
-  'Pháp lý & Bảo lãnh',
-  'Năng lực Tài chính',
-  'Hợp đồng Tương tự',
-  'Nhân sự Chủ chốt',
-  'Tiêu chuẩn Kỹ thuật & ISO',
-];
-const maximum = [25, 20, 20, 20, 15];
+const defaultPillarMax = [25, 20, 20, 20, 15];
 
 function Analysis() {
-  const { company, analysisData } = useProcurement();
+  const { company, analysisData, auditData, analyzingBackend } = useProcurement();
   const c = companies[company];
-  const valid = company === 'saoviet';
-  const fallbackAudit = getAudit(company);
 
-  // Live FastAPI results when a PDF/tender has been analyzed, with graceful fallback to built-in sample data
-  const liveGoNoGo = analysisData?.go_nogo ?? null;
-  const displayScore = liveGoNoGo ? liveGoNoGo.score : c.score;
-  const displayDecision = liveGoNoGo
-    ? liveGoNoGo.decision
-    : valid
-      ? 'NÊN THAM GIA'
-      : 'KHÔNG NÊN / RỦI RO CAO';
-  const isPositiveDecision = liveGoNoGo ? liveGoNoGo.decision === 'NÊN THAM GIA' : valid;
-  const decisionTone: 'green' | 'amber' | 'red' = liveGoNoGo
-    ? liveGoNoGo.decision === 'NÊN THAM GIA'
+  if (!analysisData && !analyzingBackend) {
+    return (
+      <>
+        <PageHeading
+          eyebrow="BƯỚC 02 · DECISION INTELLIGENCE"
+          title="Phân tích Go / No-Go"
+          description={`Đánh giá mức độ phù hợp của ${c.short} với yêu cầu gói thầu trực tiếp qua FastAPI.`}
+        />
+        <EmptyTenderState />
+      </>
+    );
+  }
+
+  if (!analysisData && analyzingBackend) {
+    return (
+      <>
+        <PageHeading
+          eyebrow="BƯỚC 02 · DECISION INTELLIGENCE"
+          title="Phân tích Go / No-Go"
+          description={`Đang đồng bộ điểm Go / No-Go cho hồ sơ ${c.short}...`}
+        />
+        <section className="panel mx-auto my-6 max-w-xl bg-white p-10 text-center">
+          <LoaderCircle size={28} className="spin mx-auto text-[#0052CC]" />
+          <p className="mt-3 text-sm font-medium text-slate-600">
+            Đang tính toán điểm Go / No-Go và rủi ro từ FastAPI Backend...
+          </p>
+        </section>
+      </>
+    );
+  }
+
+  const live = analysisData!;
+  const liveGoNoGo = live.go_nogo;
+  const displayScore = liveGoNoGo.score;
+  const displayDecision = liveGoNoGo.decision;
+  const isPositiveDecision = liveGoNoGo.decision === 'NÊN THAM GIA';
+  const decisionTone: 'green' | 'amber' | 'red' =
+    liveGoNoGo.decision === 'NÊN THAM GIA'
       ? 'green'
       : liveGoNoGo.decision === 'CÂN NHẮC'
         ? 'amber'
-        : 'red'
-    : valid
-      ? 'green'
-      : 'red';
+        : 'red';
 
-  const livePillarValues = liveGoNoGo
-    ? Object.values(liveGoNoGo.category_scores)
-    : null;
-  const displayPillars =
-    livePillarValues && livePillarValues.length >= 5 ? livePillarValues.slice(0, 5) : c.pillars;
+  const pillarEntries = Object.entries(liveGoNoGo.category_scores);
+  const blockerCount = auditData
+    ? auditData.critical_errors.length
+    : (live.preflight_audit?.critical_errors.length ?? 0);
 
-  const blockerCount = analysisData?.preflight_audit
-    ? analysisData.preflight_audit.critical_errors.length
-    : fallbackAudit.blockers.length;
-
-  const fallbackRiskItems = [
-    {
-      title: valid ? 'Kiểm tra thời hạn bảo lãnh' : 'Bảo lãnh dự thầu đã hết hạn',
-      reference: 'Chương II - Mục 18.1',
-      description: valid
-        ? 'Bảo lãnh Vietcombank đáp ứng giá trị 1,5 tỷ VNĐ và thời hạn 120 ngày. Cần theo dõi nếu gia hạn thời điểm đóng thầu.'
-        : 'Thư bảo lãnh không còn hiệu lực; đây là lỗi có thể dẫn đến loại trực tiếp.',
-      action: valid
-        ? 'Xác nhận lại hiệu lực bảo lãnh trước khi nộp hồ sơ.'
-        : 'Yêu cầu ngân hàng phát hành lại bảo lãnh dự thầu.',
-      tone: (valid ? 'blue' : 'red') as 'blue' | 'amber' | 'red',
-    },
-    {
-      title: valid ? 'Hoàn thiện minh chứng hợp đồng' : 'Thiếu biên bản nghiệm thu hợp đồng',
-      reference: 'Chương III - Mục 2.2',
-      description: valid
-        ? '03 hợp đồng tương tự đáp ứng quy mô. Sắp xếp đủ hợp đồng và biên bản nghiệm thu theo từng tiêu chí.'
-        : 'Hợp đồng số 02 chưa có đủ minh chứng hoàn thành để đối chiếu.',
-      action: 'Đính kèm bản sao hợp đồng và biên bản nghiệm thu đầy đủ.',
-      tone: 'amber' as const,
-    },
-    {
-      title: valid ? 'Rà soát chứng chỉ nhân sự' : 'Thiếu chứng chỉ Kỹ sư trưởng',
-      reference: 'Chương III - Mục 2.3',
-      description: valid
-        ? 'Nhân sự đáp ứng PMP và CISSP. Kiểm tra thời hạn chứng chỉ khi hoàn thiện hồ sơ.'
-        : 'Kỹ sư trưởng chưa có chứng chỉ CISSP/CKS theo E-HSMT.',
-      action: valid
-        ? 'Đính kèm chứng chỉ còn hiệu lực và cam kết nhân sự.'
-        : 'Bổ sung chứng chỉ hoặc thay thế nhân sự phù hợp.',
-      tone: (valid ? 'blue' : 'red') as 'blue' | 'amber' | 'red',
-    },
-    {
-      title: valid ? 'Đối chiếu thông tin pháp lý' : 'Sai lệch mã số thuế',
-      reference: 'Chương II - Mục 5',
-      description: valid
-        ? 'Thông tin doanh nghiệp thống nhất trên các tài liệu. Không thay đổi dữ liệu khi ký số.'
-        : 'MST giữa đơn dự thầu và đăng ký doanh nghiệp không thống nhất.',
-      action: valid
-        ? 'Thực hiện kiểm toán Pre-flight trước khi ký số.'
-        : 'Sửa đơn dự thầu để khớp MST trên ĐKDN.',
-      tone: (valid ? 'blue' : 'red') as 'blue' | 'amber' | 'red',
-    },
-  ];
-
-  const riskItems =
-    liveGoNoGo && liveGoNoGo.risk_alerts.length > 0
-      ? liveGoNoGo.risk_alerts.map((a) => ({
-          title: a.category,
-          reference: a.clause_ref,
-          description: a.message,
-          action: a.recommendation,
-          tone: (a.severity === 'CRITICAL' || a.severity === 'HIGH'
-            ? 'red'
-            : a.severity === 'MEDIUM'
-              ? 'amber'
-              : 'blue') as 'blue' | 'amber' | 'red',
-        }))
-      : fallbackRiskItems;
+  const riskItems = liveGoNoGo.risk_alerts.map((a) => ({
+    title: a.category,
+    reference: a.clause_ref,
+    description: a.message,
+    action: a.recommendation,
+    tone: (a.severity === 'CRITICAL' || a.severity === 'HIGH'
+      ? 'red'
+      : a.severity === 'MEDIUM'
+        ? 'amber'
+        : 'blue') as 'blue' | 'amber' | 'red',
+  }));
 
   return (
     <>
       <PageHeading
         eyebrow="BƯỚC 02 · DECISION INTELLIGENCE"
         title="Phân tích Go / No-Go"
-        description={`Đánh giá mức độ phù hợp của ${c.short} với yêu cầu gói thầu${analysisData ? ` (${analysisData.tender.package_code})` : ''}.`}
+        description={`Đánh giá mức độ phù hợp của ${c.short} cho gói thầu ${live.tender.package_code}.`}
       >
         <Link to="/compliance" className="primary-button">
           Xem ma trận tuân thủ
@@ -126,17 +88,19 @@ function Analysis() {
         </Link>
       </PageHeading>
 
-      {analysisData ? (
-        <div className="demo-disclaimer">
-          Kết quả phân tích trực tiếp từ FastAPI Backend cho tệp <strong>{analysisData.tender.filename}</strong> (
-          {analysisData.tender.page_count} trang · {analysisData.tender.character_count.toLocaleString('en-US')} ký tự ·{' '}
-          {analysisData.tender.detected_domain}).
-        </div>
-      ) : (
-        <div className="demo-disclaimer">
-          Đang hiển thị dữ liệu trình diễn mẫu. Tải tệp PDF thực tế tại Bước 1 để chấm điểm trực tiếp qua FastAPI & VNPT Sovereign AI.
-        </div>
-      )}
+      <div className="demo-disclaimer flex items-center justify-between gap-3">
+        <span>
+          Kết quả phân tích trực tiếp từ FastAPI Backend cho tệp <strong>{live.tender.filename}</strong> (
+          {live.tender.page_count} trang · {live.tender.character_count.toLocaleString('en-US')} ký tự ·{' '}
+          {live.tender.detected_domain}).
+        </span>
+        {analyzingBackend && (
+          <span className="inline-flex items-center gap-1.5 font-semibold text-[#0052CC]">
+            <LoaderCircle size={14} className="spin" />
+            Đang cập nhật hồ sơ {c.short}...
+          </span>
+        )}
+      </div>
 
       <div className="analysis-columns">
         <section className="panel score-panel">
@@ -165,7 +129,7 @@ function Analysis() {
           <p className="score-caption">
             {isPositiveDecision
               ? 'Năng lực đáp ứng tốt các tiêu chí đánh giá.'
-              : 'Hồ sơ có lỗi loại trực tiếp cần khắc phục.'}
+              : 'Hồ sơ có lỗi loại trực tiếp hoặc thiếu hụt cần khắc phục.'}
             <br />
             {blockerCount} lỗi nghiêm trọng · Hồ sơ {c.short}
           </p>
@@ -175,34 +139,27 @@ function Analysis() {
           <div className="panel-title">
             <Sparkles size={18} />
             <h2>Tóm tắt điều hành AI</h2>
-            <Badge tone={liveGoNoGo ? 'green' : 'blue'}>{liveGoNoGo ? 'VNPT Sovereign AI' : 'Mô phỏng'}</Badge>
+            <Badge tone="green">VNPT Sovereign AI</Badge>
           </div>
-          <div className="executive-summary">
-            {liveGoNoGo && liveGoNoGo.rationale ? (
-              <>{liveGoNoGo.rationale}</>
-            ) : valid ? (
-              <>
-                <strong>Khuyến nghị: Nên tham gia dự thầu.</strong> Sao Việt có năng lực tài chính vững, kinh nghiệm triển khai tương tự và nhân sự đáp ứng yêu cầu. Hồ sơ mẫu không có lỗi loại trực tiếp. Hoàn thiện minh chứng và kiểm tra lần cuối trước khi nộp.
-              </>
-            ) : (
-              <>
-                <strong>Khuyến nghị: Chưa nên nộp hồ sơ.</strong> Đông Đô có 3 lỗi loại trực tiếp: bảo lãnh hết hạn, thiếu chứng chỉ Kỹ sư trưởng và sai lệch MST. Khắc phục toàn bộ lỗi, bổ sung minh chứng rồi đánh giá lại.
-              </>
-            )}
-          </div>
-          {pillars.map((p, i) => (
-            <div className="pillar" key={p}>
-              <div className="pillar-header">
-                <span>{p}</span>
-                <strong>
-                  {displayPillars[i] ?? 0} / {maximum[i] ?? 0}đ
-                </strong>
+          <div className="executive-summary">{liveGoNoGo.rationale}</div>
+          {pillarEntries.map(([label, pts], i) => {
+            const maxMatch = label.match(/\((\d+)đ\)/);
+            const maxVal = maxMatch ? Number(maxMatch[1]) : (defaultPillarMax[i] ?? 20);
+            const pct = Math.min(100, Math.max(0, (pts / Math.max(1, maxVal)) * 100));
+            return (
+              <div className="pillar" key={label}>
+                <div className="pillar-header">
+                  <span>{label}</span>
+                  <strong>
+                    {pts} / {maxVal}đ
+                  </strong>
+                </div>
+                <div className="pillar-track">
+                  <span style={{ width: `${pct}%` }} />
+                </div>
               </div>
-              <div className="pillar-track">
-                <span style={{ width: `${Math.min(100, ((displayPillars[i] ?? 0) / (maximum[i] ?? 1)) * 100)}%` }} />
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </section>
       </div>
 

@@ -1,11 +1,8 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
-import { ShieldCheck, ShieldX, Scale, ArrowRight, ClipboardCheck } from 'lucide-react';
-import { toast } from 'sonner';
-import { ApiError, runPreflightAuditApi, type BackendAuditReport } from '@/lib/api';
-import { metadata, getAudit, companies, rules as defaultRules } from '@/lib/procurement';
+import { ShieldCheck, ShieldX, Scale, ArrowRight, ClipboardCheck, LoaderCircle } from 'lucide-react';
+import { metadata, companies, rules as defaultRules } from '@/lib/procurement';
 import { useProcurement } from '@/components/vietbid/context';
-import { PageHeading, Badge } from '@/components/vietbid/shared';
+import { Badge, EmptyTenderState, PageHeading } from '@/components/vietbid/shared';
 
 export const Route = createFileRoute('/preflight')({
   head: () => metadata('Kiểm toán Pre-flight'),
@@ -13,41 +10,51 @@ export const Route = createFileRoute('/preflight')({
 });
 
 function Preflight() {
-  const { company, tenderId, setAuditData } = useProcurement();
-  const [liveAudit, setLiveAudit] = useState<BackendAuditReport | null>(null);
+  const { company, tenderId, auditData, auditingBackend } = useProcurement();
 
-  // Call POST /api/audit automatically whenever switching between profile_valid (saoviet) and profile_seeded_errors (dongdo)
-  useEffect(() => {
-    const controller = new AbortController();
-    setLiveAudit(null);
-    runPreflightAuditApi({ tenderId, company, signal: controller.signal })
-      .then((report) => {
-        setLiveAudit(report);
-        setAuditData(report);
-      })
-      .catch((err) => {
-        if (!controller.signal.aborted && err instanceof ApiError && !err.isNetworkOrTimeout) {
-          toast.error(err.message);
-        }
-        setLiveAudit(null);
-      });
-    return () => controller.abort();
-  }, [company, tenderId, setAuditData]);
+  if (tenderId === null && !auditData && !auditingBackend) {
+    return (
+      <>
+        <PageHeading
+          eyebrow="BƯỚC 04 · LEGAL PREFLIGHT"
+          title="Kiểm toán Pre-flight"
+          description={`Rà soát ${companies[company].short} trước khi hoàn thiện và ký số hồ sơ dự thầu.`}
+        />
+        <EmptyTenderState />
+      </>
+    );
+  }
 
-  const fallbackAudit = getAudit(company);
-  const valid = liveAudit ? liveAudit.passed : fallbackAudit.blockers.length === 0;
-  const blockers = liveAudit ? liveAudit.critical_errors : fallbackAudit.blockers;
+  if (!auditData && auditingBackend) {
+    return (
+      <>
+        <PageHeading
+          eyebrow="BƯỚC 04 · LEGAL PREFLIGHT"
+          title="Kiểm toán Pre-flight"
+          description={`Đang rà soát 6 quy tắc pháp lý cho hồ sơ ${companies[company].short}...`}
+        />
+        <section className="panel mx-auto my-6 max-w-xl bg-white p-10 text-center">
+          <LoaderCircle size={28} className="spin mx-auto text-[#0052CC]" />
+          <p className="mt-3 text-sm font-medium text-slate-600">
+            Đang chạy kiểm toán Pre-flight qua FastAPI (`POST /api/audit`)...
+          </p>
+        </section>
+      </>
+    );
+  }
 
-  const checks = liveAudit && liveAudit.checklist.length > 0
-    ? liveAudit.checklist.map((item, idx) => ({
-        code: item.rule_code,
-        title: item.title,
-        detail: item.detail,
-        reference: defaultRules[idx]?.reference ?? 'Luật Đấu thầu 2023 · E-HSMT',
-        passed: item.status !== 'FAIL',
-        blocker: item.status === 'FAIL' ? item.detail : '',
-      }))
-    : fallbackAudit.checks;
+  const report = auditData!;
+  const valid = report.passed;
+  const blockers = report.critical_errors;
+
+  const checks = report.checklist.map((item, idx) => ({
+    code: item.rule_code,
+    title: item.title,
+    detail: item.detail,
+    reference: defaultRules[idx]?.reference ?? 'Luật Đấu thầu 2023 · E-HSMT',
+    passed: item.status !== 'FAIL',
+    blocker: item.status === 'FAIL' ? item.detail : '',
+  }));
 
   const passedCount = checks.filter((c) => c.passed).length;
 
@@ -56,13 +63,20 @@ function Preflight() {
       <PageHeading
         eyebrow="BƯỚC 04 · LEGAL PREFLIGHT"
         title="Kiểm toán Pre-flight"
-        description={`Rà soát ${companies[company].short} trước khi hoàn thiện và ký số hồ sơ dự thầu.`}
+        description={`Rà soát ${companies[company].short} cho Tender #${tenderId} trước khi ký số hồ sơ dự thầu.`}
       >
         <Badge tone="blue">
           <ClipboardCheck size={12} />
-          {checks.length} quy tắc pháp lý{liveAudit?.audit_log_id ? ` · Audit #${liveAudit.audit_log_id}` : ''}
+          {checks.length} quy tắc pháp lý{report.audit_log_id ? ` · Audit #${report.audit_log_id}` : ''}
         </Badge>
       </PageHeading>
+
+      {auditingBackend && (
+        <div className="demo-disclaimer flex items-center gap-2 text-[#0052CC]">
+          <LoaderCircle size={14} className="spin" />
+          <span>Đang cập nhật kiểm toán Pre-flight cho hồ sơ {companies[company].short}...</span>
+        </div>
+      )}
 
       <section className={`verdict ${valid ? '' : 'failed'}`} role="status">
         <div className="verdict-top">
@@ -90,10 +104,7 @@ function Preflight() {
               <strong>
                 {passedCount}/{checks.length} quy tắc đạt chuẩn
               </strong>
-              <span>
-                Hồ sơ: {companies[company].short}
-                {liveAudit ? ' · Đã đối soát qua FastAPI (/api/audit)' : ''}
-              </span>
+              <span>Hồ sơ: {companies[company].short} · Đã đối soát qua FastAPI (/api/audit)</span>
             </div>
           </div>
         </div>
@@ -128,9 +139,7 @@ function Preflight() {
       <section className="panel audit-bottom">
         <p>
           <strong>
-            {liveAudit
-              ? `Bản ghi kiểm toán đã được lưu vào PostgreSQL (audit_logs #${liveAudit.audit_log_id ?? 1})`
-              : 'Kết quả kiểm toán trong bản trình diễn'}
+            Bản ghi kiểm toán đã được lưu vào PostgreSQL (audit_logs #{report.audit_log_id ?? 1})
           </strong>
           <br />
           Các tham chiếu pháp lý là định hướng kiểm tra tự động trước giờ đóng thầu, không thay thế tư vấn pháp lý chuyên sâu.

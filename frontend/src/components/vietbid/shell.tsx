@@ -54,9 +54,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => setOpen(false), [path]);
 
   const title = navigation.find((n) => n.path === path)?.title ?? 'VietBid Sovereign AI';
-  const activeCode = analysisData?.tender.package_code ?? extraction?.packageCode ?? 'IB2600489125-00';
-  const activeName = analysisData?.tender.package_name ?? extraction?.packageName ?? 'Mua sắm phần mềm chuyên dụng';
-  const isLiveTender = Boolean(analysisData || extraction?.fromBackend);
+  const activeCode = analysisData?.tender.package_code ?? extraction?.packageCode ?? null;
+  const activeName = analysisData?.tender.package_name ?? extraction?.packageName ?? null;
+  const activeTenderId = analysisData?.tender.tender_id ?? extraction?.tenderId ?? null;
+  const hasRealTender = Boolean(activeTenderId);
 
   const displayFullName = user?.fullName ?? 'Nguyễn Ngọc Kỳ';
   const displayRole = user?.role ?? 'Giám đốc Đấu thầu';
@@ -152,7 +153,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </DropdownMenu>
           <div className="sidebar-footer">
             <span>VietBid v1.0</span>
-            <span>{backendOnline ? 'FastAPI Connected' : 'Bản trình diễn'}</span>
+            <span>{backendOnline ? 'FastAPI Connected' : 'Offline'}</span>
           </div>
         </div>
       </aside>
@@ -187,7 +188,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <p className="mt-2 text-sm text-muted-foreground">
                   {backendOnline
                     ? `FastAPI trực tuyến · PostgreSQL: ${backendHealth?.postgres_connected ? 'Đã kết nối' : 'Dự phòng'} · Redis: ${backendHealth?.redis_connected ? 'Đã kết nối' : 'Cục bộ'}.`
-                    : 'Đang hiển thị dữ liệu mẫu cục bộ. Khởi chạy Docker backend để phân tích PDF trực tiếp.'}
+                    : 'Chưa kết nối được tới máy chủ FastAPI Backend. Vui lòng khởi chạy Docker backend.'}
                 </p>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -234,16 +235,20 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="tender-bar">
           <div>
             <span className="tender-label">GÓI THẦU ĐANG XÉT</span>
-            <span className="tender-code">{activeCode}</span>
-            <span className="tender-separator">/</span>
-            <span>{activeName}</span>
+            {hasRealTender ? (
+              <>
+                <span className="tender-code">{activeCode}</span>
+                <span className="tender-separator">/</span>
+                <span>{activeName}</span>
+              </>
+            ) : (
+              <span className="text-muted-foreground">Chưa tải lên tệp E-HSMT (vào Bước 1 để tải tệp PDF/DOCX)</span>
+            )}
           </div>
-          {isLiveTender ? (
-            <Badge tone="green">
-              Dữ liệu Backend{analysisData ? ` · Tender #${analysisData.tender.tender_id}` : ''}
-            </Badge>
+          {hasRealTender ? (
+            <Badge tone="green">Tender #{activeTenderId} · FastAPI</Badge>
           ) : (
-            <Badge tone="neutral">Dữ liệu mẫu</Badge>
+            <Badge tone="blue">Chờ tải E-HSMT</Badge>
           )}
         </div>
         <main className="page-content">

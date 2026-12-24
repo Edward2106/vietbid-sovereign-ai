@@ -3,10 +3,9 @@ import { useMemo, useRef, useState } from 'react';
 import { Download, Search, LoaderCircle, Table2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiError, downloadBackendComplianceDocx } from '@/lib/api';
-import { metadata, getCounts, filterCriteria, companies, criteria as defaultCriteria } from '@/lib/procurement';
-import { exportCompliance } from '@/lib/report';
+import { metadata, companies, criteria as defaultCriteria } from '@/lib/procurement';
 import { useProcurement } from '@/components/vietbid/context';
-import { PageHeading, StatusBadge } from '@/components/vietbid/shared';
+import { EmptyTenderState, PageHeading, StatusBadge } from '@/components/vietbid/shared';
 
 export const Route = createFileRoute('/compliance')({
   validateSearch: (s: Record<string, unknown>): { status?: string; q?: string } => ({
@@ -27,71 +26,94 @@ function normalizeVi(text: string): string {
 }
 
 function Compliance() {
-  const { company, tenderId, analysisData } = useProcurement();
+  const { company, tenderId, analysisData, analyzingBackend } = useProcurement();
   const { status, q } = Route.useSearch();
   const navigate = Route.useNavigate();
   const [busy, setBusy] = useState(false);
   const downloadInFlight = useRef(false);
 
-  const liveMatrix = analysisData?.compliance_matrix ?? null;
-
   const mappedLiveRows = useMemo(() => {
-    if (!liveMatrix || liveMatrix.length === 0) return null;
+    const liveMatrix = analysisData?.compliance_matrix;
+    if (!liveMatrix || liveMatrix.length === 0) return [];
     return liveMatrix.map((row, idx) => ({
       index: idx + 1,
       title: defaultCriteria[idx]?.title ?? `Tiêu chí đánh giá #${idx + 1}`,
       requirement: row.requirement,
-      reference: row.clause_ref || defaultCriteria[idx]?.reference || `Mục ${idx + 1}`,
+      reference: row.clause_ref || `Mục ${idx + 1}`,
       capability: row.company_evidence,
       status: row.status,
       action: row.gap_note,
     }));
-  }, [liveMatrix]);
+  }, [analysisData]);
 
-  const counts = useMemo(() => {
-    if (!mappedLiveRows) return getCounts(company);
-    return {
+  const counts = useMemo(
+    () => ({
       total: mappedLiveRows.length,
       passed: mappedLiveRows.filter((r) => r.status === 'Đạt').length,
       supplement: mappedLiveRows.filter((r) => r.status === 'Cần bổ sung').length,
       failed: mappedLiveRows.filter((r) => r.status === 'Không đạt').length,
-    };
-  }, [mappedLiveRows, company]);
+    }),
+    [mappedLiveRows]
+  );
 
   const rows = useMemo(() => {
-    if (!mappedLiveRows) {
-      return filterCriteria(company, status ?? '', q ?? '');
-    }
     const qNorm = normalizeVi(q ?? '');
     return mappedLiveRows.filter(
       (r) =>
         (!status || status === 'Tất cả' || r.status === status) &&
         normalizeVi(`${r.title} ${r.requirement} ${r.capability} ${r.reference}`).includes(qNorm)
     );
-  }, [mappedLiveRows, company, status, q]);
+  }, [mappedLiveRows, status, q]);
+
+  if (!analysisData && !analyzingBackend) {
+    return (
+      <>
+        <PageHeading
+          eyebrow="BƯỚC 03 · COMPLIANCE INTELLIGENCE"
+          title="Ma trận Tuân thủ"
+          description={`Đối chiếu từng yêu cầu E-HSMT với năng lực của ${companies[company].short}.`}
+        />
+        <EmptyTenderState />
+      </>
+    );
+  }
+
+  if (!analysisData && analyzingBackend) {
+    return (
+      <>
+        <PageHeading
+          eyebrow="BƯỚC 03 · COMPLIANCE INTELLIGENCE"
+          title="Ma trận Tuân thủ"
+          description={`Đang xây dựng Ma trận Tuân thủ cho hồ sơ ${companies[company].short}...`}
+        />
+        <section className="panel mx-auto my-6 max-w-xl bg-white p-10 text-center">
+          <LoaderCircle size={28} className="spin mx-auto text-[#0052CC]" />
+          <p className="mt-3 text-sm font-medium text-slate-600">
+            Đang đối chiếu yêu cầu E-HSMT qua FastAPI Backend...
+          </p>
+        </section>
+      </>
+    );
+  }
+
+  const activeTenderId = analysisData!.tender.tender_id ?? tenderId;
 
   async function download() {
-    if (busy || downloadInFlight.current) return;
+    if (busy || downloadInFlight.current || activeTenderId === null) return;
     downloadInFlight.current = true;
     setBusy(true);
     try {
-      try {
-        const downloadedName = await downloadBackendComplianceDocx({
-          tenderId: analysisData?.tender.tender_id ?? tenderId ?? 1,
-          company,
-        });
-        toast.success(`Đã tải xuống báo cáo Word từ Backend (${downloadedName})!`);
-      } catch (apiErr) {
-        if (apiErr instanceof ApiError && !apiErr.isNetworkOrTimeout) {
-          toast.error(apiErr.message);
-          return;
-        }
-        // Offline standalone fallback when backend is unreachable
-        await exportCompliance(company);
-        toast.warning('Máy chủ Backend tạm gián đoạn — đã tạo tệp .docx dự phòng ngay trên trình duyệt.');
-      }
-    } catch {
-      toast.error('Không thể xuất báo cáo Ma trận Tuân thủ. Vui lòng thử lại.');
+      const downloadedName = await downloadBackendComplianceDocx({
+        tenderId: activeTenderId,
+        company,
+      });
+      toast.success(`Đã tải xuống báo cáo Word từ Backend (${downloadedName})!`);
+    } catch (apiErr) {
+      const msg =
+        apiErr instanceof ApiError
+          ? apiErr.message
+          : 'Không thể xuất báo cáo Ma trận Tuân thủ từ FastAPI Backend.';
+      toast.error(msg);
     } finally {
       downloadInFlight.current = false;
       setBusy(false);
@@ -103,9 +125,9 @@ function Compliance() {
       <PageHeading
         eyebrow="BƯỚC 03 · COMPLIANCE INTELLIGENCE"
         title="Ma trận Tuân thủ"
-        description={`Đối chiếu từng yêu cầu E-HSMT với năng lực của ${companies[company].short}.`}
+        description={`Đối chiếu từng yêu cầu E-HSMT (${analysisData!.tender.package_code}) với năng lực của ${companies[company].short}.`}
       >
-        <button className="primary-button" disabled={busy} onClick={download}>
+        <button type="button" className="primary-button" disabled={busy || analyzingBackend} onClick={download}>
           {busy ? <LoaderCircle size={15} className="spin" /> : <Download size={15} />}
           Tải xuống Ma trận Tuân thủ (.docx)
         </button>
@@ -225,15 +247,11 @@ function Compliance() {
           <span>
             Hiển thị {rows.length} / {counts.total} tiêu chí
           </span>
-          <span>
-            {mappedLiveRows
-              ? `Đánh giá trực tiếp qua FastAPI · Tender #${analysisData?.tender.tender_id}`
-              : 'Đánh giá theo dữ liệu mẫu'}
-          </span>
+          <span>Đánh giá trực tiếp qua FastAPI · Tender #{activeTenderId}</span>
         </div>
       </section>
       <p className="small-note">
-        Nút tải xuống kết xuất tệp .docx định dạng chuẩn bằng python-docx trực tiếp từ FastAPI (`/api/matrix/export/{tenderId ?? 1}`).
+        Nút tải xuống kết xuất tệp .docx định dạng chuẩn bằng python-docx trực tiếp từ FastAPI (`/api/matrix/export/{activeTenderId}`).
       </p>
     </>
   );
