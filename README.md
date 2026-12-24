@@ -176,6 +176,28 @@ docker compose up --build -d
 
 ---
 
+## 🔒 Security & Testing | Bảo mật & Kiểm thử Tự động
+
+### Security Controls Implemented
+- **Strict File Upload Hardening (`/api/upload-hsmt`):** Enforces `.pdf` / `.docx` extension allowlist, binary **magic-byte verification** (`%PDF-` for PDF; `PK\x03\x04` + `word/document.xml` structure check for DOCX → HTTP `400` on spoofed files), hard **25 MB** upload limit (`HTTP 413`), and **UUID + `Path(filename).name`** filename sanitization to prevent path traversal.
+- **Explicit CORS Allowlist & Error Hygiene:** Wildcard `*` CORS is disabled in favor of environment-driven `ALLOWED_ORIGINS` (default `http://localhost:3000,http://localhost:5173`). Global FastAPI exception handlers return structured JSON payloads without exposing Python stack traces.
+- **Nginx & Frontend Resilience:** `frontend/nginx.conf` enforces `server_tokens off;`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, and `Referrer-Policy: strict-origin-when-cross-origin`. The React app is wrapped in `AppErrorBoundary` (Vietnamese recovery UI) with 30-second API timeouts and double-submit locks.
+- **Decree 13/2023/ND-CP Sovereignty:** All parsing, vector storage, and auditing remain inside VNPT Cloud / On-Premise containers with zero external data egress.
+
+### Running Automated Tests
+```bash
+# Backend API & Security Suite (inside Docker container)
+docker compose exec backend pytest -v
+
+# Backend API & Security Suite (local Python environment)
+cd backend && pytest -v
+
+# Frontend TypeScript, Vitest & Production Build
+cd frontend && npx tsc --noEmit && npm test && npm run build
+```
+
+---
+
 ## 🛡️ Data Privacy & Open-Source Compliance | Bảo mật Dữ liệu & Bản quyền
 
 ### Regulatory & Clean-Data Guarantee

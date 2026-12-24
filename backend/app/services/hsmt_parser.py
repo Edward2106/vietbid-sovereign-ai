@@ -22,6 +22,7 @@ from app.core.database import (
     update_tender_status,
 )
 from app.core.redis_client import cache_get_json, cache_set_json
+from app.core.security import build_storage_name, is_valid_profile_id, sanitize_filename
 from app.models.schemas import TenderSummary
 from app.services.vnpt_client import MOCK_HSMT_STRUCTURED, vnpt_client
 
@@ -153,14 +154,22 @@ def split_text_into_chunks(text: str, max_chars: int = 1000, overlap_chars: int 
     return chunks
 
 
-def parse_and_store_hsmt(filename: str, raw_bytes: bytes) -> Dict[str, Any]:
+def parse_and_store_hsmt(
+    filename: str,
+    raw_bytes: bytes,
+    storage_filename: Optional[str] = None,
+) -> Dict[str, Any]:
     """
     Extract real text & tables via pdfplumber, split into chunks, store metadata in PostgreSQL (tenders + tender_chunks)
     and job status in Redis, and return page_count, character_count, and preview_snippet.
     """
-    safe_name = Path(filename).name or "E-HSMT_Goi_Thau_Sovereign_AI_2026.pdf"
+    safe_name = sanitize_filename(filename, default="E-HSMT_Goi_Thau_Sovereign_AI_2026.pdf")
     if raw_bytes:
-        dest_path = settings.sample_hsmt_dir / safe_name
+        disk_name = sanitize_filename(storage_filename) if storage_filename else build_storage_name(safe_name)
+        base_dir = settings.sample_hsmt_dir.resolve()
+        dest_path = (base_dir / disk_name).resolve()
+        if dest_path.parent != base_dir:
+            raise ValueError("Đường dẫn lưu trữ tệp không hợp lệ.")
         dest_path.write_bytes(raw_bytes)
 
     # 1. Create tender record in PostgreSQL and initialize PROCESSING job status in Redis
@@ -316,14 +325,17 @@ def load_company_profile(
     profile_id: str = "profile_valid",
     override: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Load seeded company profile JSON from /app/data/company_profiles/."""
+    """Load seeded company profile JSON from /app/data/company_profiles/ with strict ID validation."""
     if override:
         return override
 
-    clean_id = Path(profile_id).stem
-    profile_path = settings.company_profiles_dir / f"{clean_id}.json"
-    if not profile_path.exists():
-        raise FileNotFoundError(f"Không tìm thấy hồ sơ năng lực: {clean_id}.json")
+    if not is_valid_profile_id(profile_id):
+        raise ValueError("Mã hồ sơ năng lực không hợp lệ.")
+
+    base_dir = settings.company_profiles_dir.resolve()
+    profile_path = (base_dir / f"{profile_id}.json").resolve()
+    if profile_path.parent != base_dir or not profile_path.exists():
+        raise FileNotFoundError(f"Không tìm thấy hồ sơ năng lực: {profile_id}.json")
     return json.loads(profile_path.read_text(encoding="utf-8"))
 
 

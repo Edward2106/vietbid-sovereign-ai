@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { ShieldCheck, ShieldX, Scale, ArrowRight, ClipboardCheck } from 'lucide-react';
-import { runPreflightAuditApi, type BackendAuditReport } from '@/lib/api';
+import { toast } from 'sonner';
+import { ApiError, runPreflightAuditApi, type BackendAuditReport } from '@/lib/api';
 import { metadata, getAudit, companies, rules as defaultRules } from '@/lib/procurement';
 import { useProcurement } from '@/components/vietbid/context';
 import { PageHeading, Badge } from '@/components/vietbid/shared';
@@ -24,8 +25,10 @@ function Preflight() {
         setLiveAudit(report);
         setAuditData(report);
       })
-      .catch(() => {
-        // Graceful fallback to deterministic local rules when backend is offline
+      .catch((err) => {
+        if (!controller.signal.aborted && err instanceof ApiError && !err.isNetworkOrTimeout) {
+          toast.error(err.message);
+        }
         setLiveAudit(null);
       });
     return () => controller.abort();

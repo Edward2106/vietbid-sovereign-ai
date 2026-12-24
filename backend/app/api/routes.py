@@ -6,6 +6,13 @@ from fastapi.responses import FileResponse
 from app.core.config import settings
 from app.core.database import check_db_health, list_tender_records
 from app.core.redis_client import cache_get_json, cache_set_json, check_redis_health
+from app.core.security import (
+    UploadValidationError,
+    build_storage_name,
+    is_valid_profile_id,
+    sanitize_filename,
+    validate_upload,
+)
 from app.models.schemas import (
     AnalyzeRequest,
     AnalyzeResponse,
@@ -29,6 +36,34 @@ from app.services.preflight_audit import run_preflight_audit
 from app.services.scorer import evaluate_go_nogo
 
 router = APIRouter()
+
+
+def _validate_profile_or_400(profile_id: str) -> str:
+    if not is_valid_profile_id(profile_id):
+        raise HTTPException(
+            status_code=400,
+            detail="Mã hồ sơ nhà thầu (profile_id) không hợp lệ. Chỉ cho phép chữ cái, số, dấu gạch dưới và gạch ngang.",
+        )
+    return profile_id
+
+
+async def _read_upload_bounded(file: UploadFile, max_bytes: int) -> bytes:
+    """Read uploaded file in chunks and abort immediately with HTTP 413 if it exceeds max_bytes."""
+    chunks: List[bytes] = []
+    total = 0
+    chunk_size = 1024 * 1024  # 1 MB
+    while True:
+        chunk = await file.read(chunk_size)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Kích thước tệp vượt quá giới hạn cho phép ({settings.MAX_UPLOAD_MB} MB).",
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
 @router.get("/health")
@@ -70,16 +105,28 @@ async def upload_hsmt(
     use_sample: bool = Form(default=False),
 ) -> UploadHSMTResponse:
     if file is not None and file.filename:
-        raw_bytes = await file.read()
-        filename = file.filename
+        display_name = sanitize_filename(file.filename)
+        raw_bytes = await _read_upload_bounded(file, settings.max_upload_bytes)
+        try:
+            validate_upload(display_name, raw_bytes)
+        except UploadValidationError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        storage_name = build_storage_name(display_name)
     elif use_sample:
         raw_bytes = b""
-        filename = "E-HSMT_IB2600489125_NenTangDuLieu_AI_CongVu.pdf"
+        display_name = "E-HSMT_IB2600489125_NenTangDuLieu_AI_CongVu.pdf"
+        storage_name = None
     else:
-        raw_bytes = b""
-        filename = "E-HSMT_Mau_DauThauRongRai_CNTT_2026.pdf"
+        raise HTTPException(
+            status_code=400,
+            detail="Vui lòng tải lên tệp E-HSMT (.pdf hoặc .docx) hoặc bật chế độ dùng bộ mẫu (use_sample=true).",
+        )
 
-    parsed = parse_and_store_hsmt(filename=filename, raw_bytes=raw_bytes)
+    parsed = parse_and_store_hsmt(
+        filename=display_name,
+        raw_bytes=raw_bytes,
+        storage_filename=storage_name,
+    )
     summary = TenderSummary(**parsed["summary"])
     return UploadHSMTResponse(
         message="Đã trích xuất văn bản & bảng biểu HSMT bằng pdfplumber, lưu metadata vào PostgreSQL và trạng thái vào Redis.",
@@ -92,11 +139,14 @@ async def upload_hsmt(
 
 @router.post("/api/analyze", response_model=AnalyzeResponse)
 def analyze_tender(req: AnalyzeRequest) -> AnalyzeResponse:
+    _validate_profile_or_400(req.profile_id)
     try:
         profile = load_company_profile(
             profile_id=req.profile_id,
             override=req.company_profile_override,
         )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -121,7 +171,6 @@ def analyze_tender(req: AnalyzeRequest) -> AnalyzeResponse:
         preflight_audit=audit,
     )
 
-    # Cache latest analysis for GET /api/matrix/export/{tender_id}
     cache_set_json(f"analysis:tender:{summary.tender_id}:latest", result.model_dump())
     cache_set_json(f"analysis:tender:{summary.tender_id}:{result.profile_id}", result.model_dump())
     return result
@@ -133,6 +182,9 @@ def export_matrix_by_tender(
     profile_id: Optional[str] = Query(default=None, description="ID hồ sơ năng lực nhà thầu"),
 ) -> FileResponse:
     """Generate and download formatted .docx Compliance Matrix for a given tender_id."""
+    if profile_id is not None:
+        _validate_profile_or_400(profile_id)
+
     cached = None
     if profile_id:
         cached = cache_get_json(f"analysis:tender:{tender_id}:{profile_id}")
@@ -150,6 +202,8 @@ def export_matrix_by_tender(
         resolved_profile_id = profile_id or "profile_valid"
         try:
             profile = load_company_profile(profile_id=resolved_profile_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -180,6 +234,7 @@ def export_matrix_by_tender(
 
 @router.post("/api/matrix/export")
 def export_matrix_post(req: MatrixExportRequest) -> FileResponse:
+    _validate_profile_or_400(req.profile_id)
     rows = req.rows
     package_name = req.package_name
     company_name = req.company_name
@@ -189,6 +244,8 @@ def export_matrix_post(req: MatrixExportRequest) -> FileResponse:
     if not rows:
         try:
             profile = load_company_profile(profile_id=req.profile_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         hsmt_bundle = get_or_default_hsmt(tender_id=req.tender_id)
@@ -219,11 +276,14 @@ def export_matrix_post(req: MatrixExportRequest) -> FileResponse:
 
 @router.post("/api/audit", response_model=AuditReport)
 def audit_submission(req: AuditRequest) -> AuditReport:
+    _validate_profile_or_400(req.profile_id)
     try:
         profile = load_company_profile(
             profile_id=req.profile_id,
             override=req.company_profile_override,
         )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 

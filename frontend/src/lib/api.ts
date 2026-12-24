@@ -8,6 +8,90 @@ export function toBackendProfileId(company: CompanyId): BackendProfileId {
 
 const rawApiBase = import.meta.env['VITE_API_BASE_URL'];
 const API_BASE = typeof rawApiBase === 'string' ? rawApiBase.replace(/\/$/, '') : '';
+const DEFAULT_TIMEOUT_MS = 30_000;
+
+export class ApiError extends Error {
+  readonly status: number | null;
+  readonly isNetworkOrTimeout: boolean;
+
+  constructor(message: string, status: number | null = null, isNetworkOrTimeout = false) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.isNetworkOrTimeout = isNetworkOrTimeout;
+  }
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs: number = DEFAULT_TIMEOUT_MS,
+  externalSignal?: AbortSignal
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort('timeout'), timeoutMs);
+
+  const onExternalAbort = () => controller.abort(externalSignal?.reason ?? 'aborted');
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      globalThis.clearTimeout(timer);
+      throw new ApiError('Yêu cầu đã bị hủy.', null, true);
+    }
+    externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+  }
+
+  try {
+    return await fetch(url, {
+      ...init,
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (externalSignal?.aborted) {
+      throw new ApiError('Yêu cầu đã bị hủy.', null, true);
+    }
+    if (controller.signal.aborted) {
+      throw new ApiError(
+        'Hết thời gian chờ phản hồi từ máy chủ phân tích (30 giây). Vui lòng thử lại.',
+        null,
+        true
+      );
+    }
+    throw new ApiError(
+      'Không thể kết nối tới máy chủ FastAPI nội địa. Kiểm tra dịch vụ backend.',
+      null,
+      true
+    );
+  } finally {
+    globalThis.clearTimeout(timer);
+    if (externalSignal) {
+      externalSignal.removeEventListener('abort', onExternalAbort);
+    }
+  }
+}
+
+async function extractErrorMessage(res: Response, fallback: string): Promise<string> {
+  try {
+    const ct = res.headers.get('content-type') ?? '';
+    if (ct.includes('application/json')) {
+      const payload = (await res.json()) as { detail?: unknown };
+      if (typeof payload.detail === 'string' && payload.detail.trim()) {
+        return payload.detail;
+      }
+    } else {
+      const text = (await res.text()).trim();
+      if (text && text.length < 300) return text;
+    }
+  } catch {
+    // Fall through to status-based Vietnamese message
+  }
+  if (res.status === 413) {
+    return 'Kích thước tệp vượt quá giới hạn cho phép (25 MB).';
+  }
+  if (res.status >= 500) {
+    return 'Máy chủ phân tích đang gặp sự cố tạm thời (HTTP 5xx). Vui lòng thử lại sau.';
+  }
+  return `${fallback} (HTTP ${res.status})`;
+}
 
 export interface BackendHealthResponse {
   status: string;
@@ -98,12 +182,9 @@ export interface BackendAnalyzeResponse {
 }
 
 export async function fetchBackendHealth(signal?: AbortSignal): Promise<BackendHealthResponse> {
-  const res = await fetch(`${API_BASE}/health`, {
-    method: 'GET',
-    ...(signal ? { signal } : {}),
-  });
+  const res = await fetchWithTimeout(`${API_BASE}/health`, { method: 'GET' }, 8_000, signal);
   if (!res.ok) {
-    throw new Error(`Healthcheck failed (${res.status})`);
+    throw new ApiError(await extractErrorMessage(res, 'Kiểm tra trạng thái thất bại'), res.status);
   }
   return (await res.json()) as BackendHealthResponse;
 }
@@ -120,13 +201,13 @@ export async function uploadHsmtDocument(options: {
     formData.append('use_sample', options.useSample !== false ? 'true' : 'false');
   }
 
-  const res = await fetch(`${API_BASE}/api/upload-hsmt`, {
-    method: 'POST',
-    body: formData,
-  });
+  const res = await fetchWithTimeout(
+    `${API_BASE}/api/upload-hsmt`,
+    { method: 'POST', body: formData },
+    DEFAULT_TIMEOUT_MS
+  );
   if (!res.ok) {
-    const detail = await res.text().catch(() => '');
-    throw new Error(detail || `Upload HSMT thất bại (HTTP ${res.status})`);
+    throw new ApiError(await extractErrorMessage(res, 'Tải lên E-HSMT thất bại'), res.status);
   }
   return (await res.json()) as BackendUploadResponse;
 }
@@ -136,18 +217,21 @@ export async function analyzeTenderWithBackend(params: {
   company: CompanyId;
   signal?: AbortSignal;
 }): Promise<BackendAnalyzeResponse> {
-  const res = await fetch(`${API_BASE}/api/analyze`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      tender_id: params.tenderId ?? null,
-      profile_id: toBackendProfileId(params.company),
-    }),
-    ...(params.signal ? { signal: params.signal } : {}),
-  });
+  const res = await fetchWithTimeout(
+    `${API_BASE}/api/analyze`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tender_id: params.tenderId ?? null,
+        profile_id: toBackendProfileId(params.company),
+      }),
+    },
+    DEFAULT_TIMEOUT_MS,
+    params.signal
+  );
   if (!res.ok) {
-    const detail = await res.text().catch(() => '');
-    throw new Error(detail || `Phân tích AI thất bại (HTTP ${res.status})`);
+    throw new ApiError(await extractErrorMessage(res, 'Phân tích AI thất bại'), res.status);
   }
   return (await res.json()) as BackendAnalyzeResponse;
 }
@@ -158,19 +242,22 @@ export async function runPreflightAuditApi(params: {
   referenceDate?: string;
   signal?: AbortSignal;
 }): Promise<BackendAuditReport> {
-  const res = await fetch(`${API_BASE}/api/audit`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      tender_id: params.tenderId ?? null,
-      profile_id: toBackendProfileId(params.company),
-      reference_date: params.referenceDate ?? '2026-12-22',
-    }),
-    ...(params.signal ? { signal: params.signal } : {}),
-  });
+  const res = await fetchWithTimeout(
+    `${API_BASE}/api/audit`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tender_id: params.tenderId ?? null,
+        profile_id: toBackendProfileId(params.company),
+        reference_date: params.referenceDate ?? '2026-12-22',
+      }),
+    },
+    DEFAULT_TIMEOUT_MS,
+    params.signal
+  );
   if (!res.ok) {
-    const detail = await res.text().catch(() => '');
-    throw new Error(detail || `Kiểm toán Pre-flight thất bại (HTTP ${res.status})`);
+    throw new ApiError(await extractErrorMessage(res, 'Kiểm toán Pre-flight thất bại'), res.status);
   }
   return (await res.json()) as BackendAuditReport;
 }
@@ -183,9 +270,9 @@ export async function downloadBackendComplianceDocx(params: {
   const resolvedTenderId = params.tenderId ?? 1;
   const url = `${API_BASE}/api/matrix/export/${resolvedTenderId}?profile_id=${encodeURIComponent(profileId)}`;
 
-  const res = await fetch(url, { method: 'GET' });
+  const res = await fetchWithTimeout(url, { method: 'GET' }, DEFAULT_TIMEOUT_MS);
   if (!res.ok) {
-    throw new Error(`Xuất file .docx thất bại (HTTP ${res.status})`);
+    throw new ApiError(await extractErrorMessage(res, 'Xuất báo cáo Word (.docx) thất bại'), res.status);
   }
 
   const blob = await res.blob();

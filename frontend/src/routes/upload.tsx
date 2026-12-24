@@ -11,7 +11,7 @@ import {
   ScanText,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { analyzeTenderWithBackend, uploadHsmtDocument } from '@/lib/api';
+import { ApiError, analyzeTenderWithBackend, uploadHsmtDocument } from '@/lib/api';
 import { metadata, criteria } from '@/lib/procurement';
 import { useProcurement, type Extraction } from '@/components/vietbid/context';
 import { PageHeading, ProfileCard, Badge } from '@/components/vietbid/shared';
@@ -37,6 +37,7 @@ function UploadView() {
   const [error, setError] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const cancelled = useRef(false);
+  const inFlight = useRef(false);
   const interval = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
@@ -50,12 +51,14 @@ function UploadView() {
   function selectFile(value: File | undefined) {
     if (!value) return;
     setError('');
-    if (!/\.(pdf|docx|txt)$/i.test(value.name)) {
-      setError('Vui lòng chọn tài liệu PDF hoặc DOCX.');
+    if (!/\.(pdf|docx)$/i.test(value.name)) {
+      setError('Định dạng không hỗ trợ. Vui lòng chọn tài liệu PDF hoặc DOCX.');
+      toast.error('Chỉ chấp nhận tài liệu E-HSMT định dạng .pdf hoặc .docx.');
       return;
     }
-    if (value.size > 50 * 1024 * 1024) {
-      setError('Tài liệu vượt quá giới hạn 50 MB. Vui lòng chọn tệp nhỏ hơn.');
+    if (value.size > 25 * 1024 * 1024) {
+      setError('Tài liệu vượt quá giới hạn 25 MB. Vui lòng chọn tệp nhỏ hơn.');
+      toast.error('Tài liệu vượt quá giới hạn 25 MB.');
       return;
     }
     setFile(value);
@@ -122,11 +125,12 @@ function UploadView() {
   }
 
   async function extract() {
-    if (busy) return;
+    if (busy || inFlight.current) return;
     if (!sample && !file) {
       setError('Vui lòng chọn tài liệu hoặc dùng bộ E-HSMT mẫu.');
       return;
     }
+    inFlight.current = true;
     setBusy(true);
     setError('');
     setStage(0);
@@ -167,8 +171,12 @@ function UploadView() {
           packageName: uploaded.tender.package_name,
           fromBackend: true,
         };
-      } catch {
-        // Graceful client-side fallback when running frontend standalone without Docker backend
+      } catch (apiErr) {
+        // Surface real backend 4xx/5xx validation errors (e.g. spoofed PDF 400 or >25MB 413) directly
+        if (apiErr instanceof ApiError && !apiErr.isNetworkOrTimeout) {
+          throw apiErr;
+        }
+        toast.warning('Máy chủ Backend tạm không phản hồi — chuyển sang chế độ trích xuất cục bộ.');
         result = await extractWithBrowserFallback();
       }
 
@@ -185,15 +193,17 @@ function UploadView() {
       }
     } catch (e) {
       if (!cancelled.current) {
-        setError(
+        const msg =
           e instanceof Error
             ? e.message
-            : 'Không thể đọc tài liệu. Tệp có thể bị hỏng hoặc được bảo vệ bằng mật khẩu.'
-        );
+            : 'Không thể đọc tài liệu. Tệp có thể bị hỏng hoặc được bảo vệ bằng mật khẩu.';
+        setError(msg);
+        toast.error(msg);
         setStage(-1);
       }
     } finally {
       if (interval.current) clearInterval(interval.current);
+      inFlight.current = false;
       if (!cancelled.current) setBusy(false);
     }
   }
@@ -215,7 +225,7 @@ function UploadView() {
           <input
             ref={input}
             type="file"
-            accept=".pdf,.docx,.txt"
+            accept=".pdf,.docx"
             className="sr-only"
             aria-label="Chọn tài liệu E-HSMT"
             disabled={busy}
@@ -247,7 +257,7 @@ function UploadView() {
                 </>
               )}
             </p>
-            <p>Hỗ trợ PDF, DOCX · Tối đa 50 MB</p>
+            <p>Hỗ trợ PDF, DOCX · Tối đa 25 MB</p>
           </button>
           <button
             className={`sample-button ${sample ? 'selected' : ''}`}

@@ -1,8 +1,8 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Download, Search, LoaderCircle, Table2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { downloadBackendComplianceDocx } from '@/lib/api';
+import { ApiError, downloadBackendComplianceDocx } from '@/lib/api';
 import { metadata, getCounts, filterCriteria, companies, criteria as defaultCriteria } from '@/lib/procurement';
 import { exportCompliance } from '@/lib/report';
 import { useProcurement } from '@/components/vietbid/context';
@@ -31,6 +31,7 @@ function Compliance() {
   const { status, q } = Route.useSearch();
   const navigate = Route.useNavigate();
   const [busy, setBusy] = useState(false);
+  const downloadInFlight = useRef(false);
 
   const liveMatrix = analysisData?.compliance_matrix ?? null;
 
@@ -70,6 +71,8 @@ function Compliance() {
   }, [mappedLiveRows, company, status, q]);
 
   async function download() {
+    if (busy || downloadInFlight.current) return;
+    downloadInFlight.current = true;
     setBusy(true);
     try {
       try {
@@ -78,14 +81,19 @@ function Compliance() {
           company,
         });
         toast.success(`Đã tải xuống báo cáo Word từ Backend (${downloadedName})!`);
-      } catch {
-        // Offline standalone fallback
+      } catch (apiErr) {
+        if (apiErr instanceof ApiError && !apiErr.isNetworkOrTimeout) {
+          toast.error(apiErr.message);
+          return;
+        }
+        // Offline standalone fallback when backend is unreachable
         await exportCompliance(company);
-        toast.success('Đã xuất file Ma trận Tuân thủ (.docx) thành công!');
+        toast.warning('Máy chủ Backend tạm gián đoạn — đã tạo tệp .docx dự phòng ngay trên trình duyệt.');
       }
     } catch {
-      toast.error('Không thể xuất báo cáo. Vui lòng thử lại.');
+      toast.error('Không thể xuất báo cáo Ma trận Tuân thủ. Vui lòng thử lại.');
     } finally {
+      downloadInFlight.current = false;
       setBusy(false);
     }
   }

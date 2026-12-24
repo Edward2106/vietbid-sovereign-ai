@@ -15,6 +15,7 @@ import { useEffect, type ReactNode } from "react";
 
 import { AuthProvider, useAuth } from "@/components/vietbid/auth";
 import { ProcurementProvider } from "@/components/vietbid/context";
+import { AppErrorBoundary } from "@/components/vietbid/error-boundary";
 import { AppShell } from "@/components/vietbid/shell";
 import { Toaster } from "sonner";
 
@@ -169,13 +170,15 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <ProcurementProvider>
-          <AuthGateLayout />
-          <Toaster richColors position="top-right" />
-        </ProcurementProvider>
-      </AuthProvider>
-    </QueryClientProvider>
+    <AppErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <ProcurementProvider>
+            <AuthGateLayout />
+            <Toaster richColors position="top-right" />
+          </ProcurementProvider>
+        </AuthProvider>
+      </QueryClientProvider>
+    </AppErrorBoundary>
   );
 }

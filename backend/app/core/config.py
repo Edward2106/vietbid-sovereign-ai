@@ -1,5 +1,7 @@
 import os
 from pathlib import Path
+from typing import List
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,7 +15,7 @@ def _default_data_dir() -> str:
 
 class Settings(BaseSettings):
     APP_NAME: str = "VietBid Sovereign AI API"
-    APP_VERSION: str = "1.0.0"
+    APP_VERSION: str = "1.1.0"
 
     DATABASE_URL: str = os.getenv(
         "DATABASE_URL",
@@ -36,11 +38,25 @@ class Settings(BaseSettings):
 
     DATA_DIR: str = os.getenv("DATA_DIR", _default_data_dir())
 
+    # Security controls
+    ALLOWED_ORIGINS: str = os.getenv("ALLOWED_ORIGINS", "http://localhost:3000,http://localhost:5173")
+    MAX_UPLOAD_MB: int = int(os.getenv("MAX_UPLOAD_MB", "25"))
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    @property
+    def allowed_origins_list(self) -> List[str]:
+        origins = [o.strip().rstrip("/") for o in self.ALLOWED_ORIGINS.split(",")]
+        # Never allow wildcard: credentials-less but still an explicit allowlist only
+        return [o for o in origins if o and o != "*"]
+
+    @property
+    def max_upload_bytes(self) -> int:
+        return max(1, self.MAX_UPLOAD_MB) * 1024 * 1024
 
     @property
     def sample_hsmt_dir(self) -> Path:
