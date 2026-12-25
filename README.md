@@ -4,9 +4,12 @@
 
 ### Sovereign AI Copilot for Vietnamese Public & Enterprise Procurement (E-HSMT)
 
+[![Live Web Demo](https://img.shields.io/badge/Live_Demo-vietbid--sovereign--ai.vercel.app-0F172A?style=for-the-badge&logo=vercel&logoColor=white)](https://vietbid-sovereign-ai.vercel.app)
 [![VNPT AI Hackathon](https://img.shields.io/badge/VNPT_AI_Hackathon-Track_1:_The_Dreamer-0052CC?style=for-the-badge)](https://github.com/Edward2106/vietbid-sovereign-ai)
 [![Topic 06](https://img.shields.io/badge/Topic_06-Procurement_%2F_%C4%90%E1%BA%A5u_Th%E1%BA%A7u-0284C7?style=for-the-badge)](https://github.com/Edward2106/vietbid-sovereign-ai)
 [![Decree 13/2023/ND-CP](https://img.shields.io/badge/Decree_13%2F2023%2FND--CP-Sovereign_Compliant-059669?style=for-the-badge)](https://github.com/Edward2106/vietbid-sovereign-ai)
+
+🚀 **Live Web Demo (Vercel):** **[https://vietbid-sovereign-ai.vercel.app](https://vietbid-sovereign-ai.vercel.app)** *(1-Click Judge Demo Login ready)*
 
 [![Docker Compose](https://img.shields.io/badge/Docker-Compose_Ready-2496ED?style=flat-square&logo=docker&logoColor=white)](./docker-compose.yml)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=flat-square&logo=fastapi&logoColor=white)](./backend)
@@ -22,7 +25,8 @@
 ## 📋 Overview | Tổng quan Dự án
 
 > **Competition:** **VNPT AI Hackathon – Sovereign Intelligence, NOW!**  
-> **Category:** **Track 1: The Dreamer** — **Topic 06: Procurement / Đấu thầu**
+> **Category:** **Track 1: The Dreamer** — **Topic 06: Procurement / Đấu thầu**  
+> **Live Web Demo:** **[https://vietbid-sovereign-ai.vercel.app](https://vietbid-sovereign-ai.vercel.app)**
 
 **🇬🇧 English Summary:**  
 **VietBid Sovereign AI** is an enterprise B2B Sovereign AI Copilot designed for Vietnamese contractors participating in public and corporate tenders (*E-HSMT / E-HSDT*). Every year, hundreds of thousands of tenders are published on Vietnam's National e-Procurement System (*e-GP*). Bid teams spend **3–5 days** manually reviewing 100+ page Vietnamese PDFs—yet single administrative oversights (an expired bid bond, a missing Chief Engineer certificate, or a 1-digit tax code mismatch) trigger immediate disqualification. At the same time, enterprises cannot upload confidential bid pricing, audited financial statements, or personnel dossiers to foreign Public LLMs. **VietBid Sovereign AI** solves both challenges by running an end-to-end procurement intelligence pipeline inside **VNPT Sovereign Cloud / On-Premise Docker**, reducing bid review to **under 3 minutes** with zero cross-border data exposure.
